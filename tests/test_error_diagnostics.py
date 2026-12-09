@@ -6,6 +6,7 @@
 from http import HTTPStatus
 
 from ark_resolver.ark_url import ArkUrlException
+from ark_resolver.ark_url import UnknownProjectException
 from ark_resolver.ark_url import VersionMismatchException
 from ark_resolver.ark_url import VersionZeroNotAllowedException
 from ark_resolver.check_digit import CheckDigitException
@@ -158,6 +159,16 @@ class TestPreValidateCleanInputs:
 # ──────────────────────────────────────────────────────────────────────
 # Exception classification: KeyError (unknown project)
 # ──────────────────────────────────────────────────────────────────────
+
+
+class TestClassifyUnknownProject:
+    def test_unknown_project_exception_is_not_found(self):
+        diag = classify_exception(UnknownProjectException("0113"), "ark:/72163/1/0113/someUuid")
+        assert diag.code == ArkErrorCode.UNKNOWN_PROJECT
+        assert diag.http_status == HTTPStatus.NOT_FOUND
+        assert diag.message == "Project '0113' is not registered in the ARK resolver."
+        assert diag.detail == "0113"
+        assert "0113" in diag.hint
 
 
 class TestClassifyKeyError:

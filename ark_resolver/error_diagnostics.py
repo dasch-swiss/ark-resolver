@@ -12,12 +12,19 @@ and how to fix it.
 import re
 from dataclasses import dataclass
 from enum import Enum
+from http import HTTPStatus
+from typing import TYPE_CHECKING
 
 import sentry_sdk
 from sanic import HTTPResponse
 from sanic import json as sanic_json
 
+if TYPE_CHECKING:
+    from sentry_sdk._types import Event
+    from sentry_sdk._types import Hint
+
 from ark_resolver.ark_url import ArkUrlException
+from ark_resolver.ark_url import UnknownProjectException
 from ark_resolver.ark_url import VersionMismatchException
 from ark_resolver.ark_url import VersionZeroNotAllowedException
 from ark_resolver.check_digit import CheckDigitException
@@ -194,12 +201,21 @@ def classify_exception(
     BR: Classify exceptions from ArkUrlInfo parsing into structured diagnostics
     with specific error codes, messages, and hints based on the exception type and content.
     """
-    if isinstance(exception, KeyError):
-        # BR: Unknown project codes produce a 404 — the ARK structure is valid but the project does not exist in the registry
+    # BR: Unknown project codes produce a 404 — the ARK structure is valid but the project does not exist in the registry.
+    # A KeyError that still reaches classification is not that case (the registry lookup raises
+    # UnknownProjectException). It keeps a structured 404 body; the error log reports it to Sentry.
+    missing_project: str | None = None
+    unknown_message = ""
+    if isinstance(exception, UnknownProjectException):
+        missing_project = exception.project_id
+        unknown_message = exception.message
+    elif isinstance(exception, KeyError):
         missing_project = str(exception).strip("'\"")
+        unknown_message = f"Project '{missing_project}' is not registered in the ARK resolver."
+    if missing_project is not None:
         return ArkErrorDiagnostic(
             code=ArkErrorCode.UNKNOWN_PROJECT,
-            message=f"Project '{missing_project}' is not registered in the ARK resolver.",
+            message=unknown_message,
             hint=(
                 f"Check that the project shortcode '{missing_project}' is correct. The project may not yet be deployed to this environment."
             ),
@@ -272,13 +288,36 @@ def diagnose_non_ark_path(path: str) -> ArkErrorDiagnostic:
     )
 
 
+def sentry_before_send(event: "Event", hint: "Hint") -> "Event | None":
+    """Drop client ARK failures that still reach the Sentry client.
+
+    BR: ArkUrlException and its subclasses (malformed ARK, unknown project, version
+    mismatch) are client errors and are not sent to Sentry. Any other exception,
+    including KeyError and unexpected server failures, is sent.
+    """
+    exc_info = hint.get("exc_info") if hint else None
+    if exc_info:
+        exc_type = exc_info[0]
+        if isinstance(exc_type, type) and issubclass(exc_type, ArkUrlException):
+            return None
+    return event
+
+
 def report_error_to_sentry(
     endpoint: str,
     diagnostic: ArkErrorDiagnostic,
     ark_id_decoded: str,
     exception: Exception | None = None,
 ) -> None:
-    """BR: Report structured error diagnostics to Sentry with granular fingerprints for better issue grouping."""
+    """Report a server-side ARK failure to Sentry.
+
+    BR: Client errors (HTTP status below 500), including a malformed or unknown ARK,
+    are not sent to Sentry. A diagnostic with status 500 or above is captured and
+    grouped by endpoint and error code.
+    """
+    if diagnostic.http_status < HTTPStatus.INTERNAL_SERVER_ERROR:
+        return
+
     with sentry_sdk.push_scope() as scope:
         scope.fingerprint = [endpoint, diagnostic.code.value]
         scope.set_tag("ark_id", ark_id_decoded[:100])

@@ -74,6 +74,14 @@ class VersionMismatchException(ArkUrlException):
     """BR: Raised when the ARK version number doesn't match the expected version."""
 
 
+class UnknownProjectException(ArkUrlException):
+    """BR: A project shortcode missing from the registry is a client error, not an internal KeyError."""
+
+    def __init__(self, project_id: str) -> None:
+        self.project_id = project_id
+        self.message = f"Project '{project_id}' is not registered in the ARK resolver."
+
+
 class ArkUrlInfo:
     """
     Represents the information retrieved from a DSP ARK ID.
@@ -124,7 +132,8 @@ class ArkUrlInfo:
                 self.timestamp = None
         elif self.url_version == 0:
             # Version 0.
-            self.project_id = match.group(1).upper()
+            project_id = match.group(1).upper()
+            self.project_id = project_id
             self.resource_id = match.group(2)
             self.value_id = None  # type: ignore[assignment]
 
@@ -135,7 +144,7 @@ class ArkUrlInfo:
             else:
                 self.timestamp = submitted_timestamp
 
-            project_config = self.settings.config[self.project_id]
+            project_config = self._project_section(project_id)
 
             if not project_config.getboolean("AllowVersion0"):
                 raise VersionZeroNotAllowedException(f"Invalid ARK ID (version 0 not allowed): {ark_id}")
@@ -150,6 +159,16 @@ class ArkUrlInfo:
             "resource_id": self.resource_id,
             "timestamp": self.timestamp,
         }
+
+    def _project_section(self, project_id: str) -> SectionProxy:
+        """Return the registry section for this project shortcode.
+
+        BR: A shortcode that is not in the registry is an unknown project, not an internal KeyError.
+        A missing option inside a known section still raises KeyError.
+        """
+        if project_id not in self.settings.config:
+            raise UnknownProjectException(project_id)
+        return self.settings.config[project_id]
 
     def get_timestamp(self) -> str | None:
         """
@@ -167,11 +186,12 @@ class ArkUrlInfo:
         Checks if the object that it is called on is the top level object which is redirected to TopLevelObjectURL.
         If not, returns the redirect URL of either a PHP-SALSAH or DSP object.
         """
-        if self.project_id is None:
+        project_id = self.project_id
+        if project_id is None:
             # return the redirect URL of the top level object
             return self.settings.top_config["TopLevelObjectUrl"]
         else:
-            project_config = self.settings.config[self.project_id]
+            project_config = self._project_section(project_id)
             return self.to_dsp_redirect_url(project_config)
 
     def to_resource_iri(self) -> str:
@@ -180,12 +200,13 @@ class ArkUrlInfo:
         version 5 and created from the DaSCH specific namespace and the resource_id coming from the ARK URL. This is for
         objects that have been migrated from salsah.org to DSP.
         """
-        if self.project_id is None:
+        project_id = self.project_id
+        if project_id is None:
             raise ArkUrlException("Project ID is required for resource IRI generation")
         # BR: A project or top-level ARK names no resource, so it has no resource IRI.
         if self.resource_id is None:
             raise ArkUrlException("Resource ID is required for resource IRI generation")
-        project_config = self.settings.config[self.project_id]
+        project_config = self._project_section(project_id)
         resource_iri_template = Template(project_config["DSPResourceIri"])
 
         template_dict = self.template_dict.copy()
