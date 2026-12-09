@@ -96,10 +96,12 @@ def test_redirect_url_parity(python_settings, rust_settings, ark_id):
 @pytest.mark.parametrize(
     "ark_id",
     [
-        "ark:/00000/1/ZZZZ",  # unknown project
+        "ark:/00000/1/ZZZZ",  # not a project id
+        "ark:/00000/1/0113",  # well-formed shortcode missing from the registry
         "ark:/00000/1/0001/cmfk1DMHRBir4=_6HXpEFAn",  # wrong check digit
     ],
     ids=[
+        "malformed-project",
         "unknown-project",
         "bad-check-digit",
     ],

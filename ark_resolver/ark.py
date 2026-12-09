@@ -40,6 +40,7 @@ from ark_resolver.ark_url import ArkUrlException
 from ark_resolver.ark_url import ArkUrlFormatter
 from ark_resolver.ark_url import ArkUrlInfo
 from ark_resolver.ark_url import ArkUrlSettings
+from ark_resolver.error_diagnostics import sentry_before_send
 from ark_resolver.tracing import tracer
 
 #################################################################################################
@@ -121,6 +122,7 @@ async def init_tracing_and_sentry(_: Any) -> None:
                 # We recommend adjusting this value in production.
                 profiles_sample_rate=1.0,
                 instrumenter="otel",
+                before_send=sentry_before_send,
             )
             logger.info("Sentry initialized.")
         except (RuntimeError, ValueError, OSError) as e:

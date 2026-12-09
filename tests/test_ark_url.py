@@ -6,6 +6,7 @@ from ark_resolver import ark
 from ark_resolver.ark_url import ArkUrlException
 from ark_resolver.ark_url import ArkUrlFormatter
 from ark_resolver.ark_url import ArkUrlInfo
+from ark_resolver.ark_url import UnknownProjectException
 
 
 @pytest.fixture(scope="module")
@@ -171,6 +172,36 @@ def test_conversion_to_resource_iri_with_ark_version_1(settings):
     ark_url_info = ArkUrlInfo(settings, "ark:/00000/1/0002/0_sWRg5jT3S0PLxakX9ffg1.20210712T074927466631Z")
     resource_iri = ark_url_info.to_resource_iri()
     assert resource_iri == "http://rdfh.ch/0002/0_sWRg5jT3S0PLxakX9ffg"
+
+
+def test_unknown_project_on_redirect_is_not_a_key_error(settings):
+    info = ArkUrlInfo(settings, "ark:/00000/1/0113")
+    with pytest.raises(UnknownProjectException) as exc_info:
+        info.to_redirect_url()
+    assert exc_info.value.project_id == "0113"
+
+
+def test_unknown_project_on_convert_is_not_a_key_error(settings):
+    info = ArkUrlInfo(settings, "ark:/00000/1/0113/cmfk1DMHRBiR4=_6HXpEFAn")
+    with pytest.raises(UnknownProjectException) as exc_info:
+        info.to_resource_iri()
+    assert exc_info.value.project_id == "0113"
+
+
+def test_unknown_v0_project_is_not_a_key_error(settings):
+    with pytest.raises(UnknownProjectException) as exc_info:
+        ArkUrlInfo(settings, "ark:/00000/0113-779b9990a0c3f-6e")
+    assert exc_info.value.project_id == "0113"
+
+
+def test_missing_template_option_stays_a_key_error():
+    """A known project with a missing template key is a server bug, not an unknown project."""
+    os.environ["ARK_REGISTRY"] = "tests/ark-registry.ini"
+    local_settings = ark.load_settings()
+    local_settings.config.remove_option("0001", "Host")
+    info = ArkUrlInfo(local_settings, "ark:/00000/1/0001")
+    with pytest.raises(KeyError):
+        info.to_redirect_url()
 
 
 def test_reject_ark_with_wrong_digit(settings):

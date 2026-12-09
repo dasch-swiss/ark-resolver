@@ -47,7 +47,8 @@ async def catch_all(_: Request, path: str = "") -> HTTPResponse:
         if diagnostic is not None:
             report_error_to_sentry("redirect", diagnostic, ark_id_decoded)
             span.set_status(Status(StatusCode.ERROR, diagnostic.code.value))
-            logger.error(f"Invalid ARK ID ({diagnostic.code.value}): {ark_id_decoded}")
+            # BR: A client ARK failure is logged below error so Sentry's logging integration does not report it.
+            logger.warning(f"Invalid ARK ID ({diagnostic.code.value}): {ark_id_decoded}")
             return error_response(diagnostic)
 
         try:
@@ -75,7 +76,8 @@ async def catch_all(_: Request, path: str = "") -> HTTPResponse:
             diagnostic = classify_exception(ex, ark_id_decoded)
             report_error_to_sentry("redirect", diagnostic, ark_id_decoded, exception=ex)
             span.set_status(Status(StatusCode.ERROR, diagnostic.code.value))
-            logger.error(f"Invalid ARK ID ({diagnostic.code.value}): {ark_id_decoded}")
+            # BR: A client ARK failure is logged below error so Sentry's logging integration does not report it.
+            logger.warning(f"Invalid ARK ID ({diagnostic.code.value}): {ark_id_decoded}")
             return error_response(diagnostic)
 
         span.add_event("Redirecting", {"redirect_url": redirect_url})

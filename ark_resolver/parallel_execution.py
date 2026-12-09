@@ -25,6 +25,13 @@ import sentry_sdk
 from opentelemetry.trace import Span
 from sanic.log import logger
 
+from ark_resolver.ark_url import ArkUrlException
+from ark_resolver.check_digit import CheckDigitException
+
+# ArkUrlException includes unknown projects and version mismatches.
+# KeyError is not included: a missing template or other real KeyError is a server bug.
+_CLIENT_RESOLUTION_ERRORS = (ArkUrlException, CheckDigitException)
+
 
 class ComparisonResult(Enum):
     """Result of comparing Python and Rust execution."""
@@ -100,7 +107,12 @@ class ParallelExecutor:
             python_result = python_func(*args, **kwargs)
         except Exception as e:
             python_error = e
-            self.logger.error(f"Python execution failed for {operation}: {e}", exc_info=True)
+            # BR: Client resolution failures are logged below error. Sentry's logging
+            # integration turns error logs into events, and a bad ARK is not a server failure.
+            if isinstance(e, _CLIENT_RESOLUTION_ERRORS):
+                self.logger.warning(f"Python execution failed for {operation}: {e}", exc_info=True)
+            else:
+                self.logger.error(f"Python execution failed for {operation}: {e}", exc_info=True)
 
         python_duration = time.perf_counter() - python_start
 

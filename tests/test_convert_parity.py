@@ -89,11 +89,13 @@ def test_converted_ark_id_parity(python_settings, rust_settings, ark_id):
     "ark_id",
     [
         "ark:/00000/1/ZZZZ/cmfk1DMHRBiR4=_6HXpEFAn",
+        "ark:/00000/1/0113/cmfk1DMHRBiR4=_6HXpEFAn",
         "ark:/00000/1/0001/cmfk1DMHRBir4=_6HXpEFAn",
         "ark:/00000/1/0003",
         "ark:/00000/1",
     ],
     ids=[
+        "malformed-project",
         "unknown-project",
         "bad-check-digit",
         "project-has-no-resource-iri",
