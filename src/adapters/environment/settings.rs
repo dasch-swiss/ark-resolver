@@ -7,7 +7,6 @@ use ark_resolver_core::domain::settings::ArkConfig;
 use ark_resolver_core::errors::settings::{SettingsError, SettingsResult};
 use ark_resolver_core::ports::settings::{EnvironmentProvider, RegexProvider};
 
-/// Environment variable adapter for reading configuration from environment
 pub struct EnvironmentVariableProvider;
 
 impl EnvironmentVariableProvider {
@@ -63,7 +62,6 @@ impl EnvironmentProvider for EnvironmentVariableProvider {
     }
 }
 
-/// Regex provider that uses the existing parsing functions
 pub struct DefaultRegexProvider;
 
 impl DefaultRegexProvider {
@@ -96,7 +94,6 @@ mod tests {
     async fn test_environment_variable_provider_get_env_var() {
         let provider = EnvironmentVariableProvider::new();
 
-        // Set a test environment variable
         env::set_var("TEST_ENV_VAR", "test_value");
 
         let result = provider.get_env_var("TEST_ENV_VAR").await.unwrap();
@@ -105,7 +102,6 @@ mod tests {
         let result = provider.get_env_var("NON_EXISTENT_VAR").await.unwrap();
         assert_eq!(result, None);
 
-        // Clean up
         env::remove_var("TEST_ENV_VAR");
     }
 
@@ -113,7 +109,6 @@ mod tests {
     async fn test_environment_variable_provider_get_env_var_or_default() {
         let provider = EnvironmentVariableProvider::new();
 
-        // Set a test environment variable
         env::set_var("TEST_ENV_VAR_DEFAULT", "env_value");
 
         let result = provider
@@ -128,7 +123,6 @@ mod tests {
             .unwrap();
         assert_eq!(result, "default_value");
 
-        // Clean up
         env::remove_var("TEST_ENV_VAR_DEFAULT");
     }
 
@@ -137,7 +131,6 @@ mod tests {
     async fn test_environment_variable_provider_build_ark_config() {
         let provider = EnvironmentVariableProvider::new();
 
-        // Save current environment variables
         let original_external_host = env::var("ARK_EXTERNAL_HOST").ok();
         let original_internal_host = env::var("ARK_INTERNAL_HOST").ok();
         let original_internal_port = env::var("ARK_INTERNAL_PORT").ok();
@@ -145,7 +138,6 @@ mod tests {
         let original_https_proxy = env::var("ARK_HTTPS_PROXY").ok();
         let original_github_secret = env::var("ARK_GITHUB_SECRET").ok();
 
-        // Set test environment variables
         env::set_var("ARK_EXTERNAL_HOST", "test.example.org");
         env::set_var("ARK_INTERNAL_HOST", "127.0.0.1");
         env::set_var("ARK_INTERNAL_PORT", "8080");
@@ -166,7 +158,6 @@ mod tests {
         assert_eq!(config.ark_registry, "test_registry.ini");
         assert_eq!(config.ark_github_secret, "secret123");
 
-        // Restore original environment variables
         if let Some(val) = original_external_host {
             env::set_var("ARK_EXTERNAL_HOST", val);
         } else {
@@ -204,7 +195,6 @@ mod tests {
     async fn test_environment_variable_provider_build_ark_config_with_defaults() {
         let provider = EnvironmentVariableProvider::new();
 
-        // Clear any existing environment variables first
         env::remove_var("ARK_EXTERNAL_HOST");
         env::remove_var("ARK_INTERNAL_HOST");
         env::remove_var("ARK_INTERNAL_PORT");
@@ -212,7 +202,6 @@ mod tests {
         env::remove_var("ARK_HTTPS_PROXY");
         env::remove_var("ARK_GITHUB_SECRET");
 
-        // Wait a bit to ensure environment variables are cleared
         tokio::time::sleep(tokio::time::Duration::from_millis(10)).await;
 
         let config = provider
@@ -243,7 +232,6 @@ mod tests {
         let provider = DefaultRegexProvider::new();
         let regex = provider.compile_ark_path_regex("00000").unwrap();
 
-        // Test with the actual regex pattern
         assert!(regex.is_match("ark:/00000/1/0001"));
         assert!(regex.is_match("ark:/00000/1/0001/resource"));
         assert!(!regex.is_match("invalid_ark_path"));
@@ -254,7 +242,6 @@ mod tests {
         let provider = DefaultRegexProvider::new();
         let regex = provider.compile_v0_ark_path_regex("00000").unwrap();
 
-        // Test with the actual v0 regex pattern: ark:/{naan}/([0-9A-Fa-f]+)-([A-Za-z0-9]+)-[A-Za-z0-9]+(?:\.([0-9]{6,8}))?
         assert!(regex.is_match("ark:/00000/0002-779b9990a0c3f-6e"));
         assert!(regex.is_match("ark:/00000/0002-779b9990a0c3f-6e.20190129"));
         assert!(regex.is_match("ark:/00000/080e-76bb2132d30d6-0"));

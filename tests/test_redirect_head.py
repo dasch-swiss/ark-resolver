@@ -1,5 +1,3 @@
-"""HEAD on an ARK answers exactly as GET does: the same status and the same Location."""
-
 import os
 from http import HTTPStatus
 

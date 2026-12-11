@@ -1,6 +1,5 @@
 use thiserror::Error;
 
-/// Domain-specific errors for check digit operations
 #[derive(Error, Debug, PartialEq)]
 pub enum CheckDigitError {
     #[error("Empty code provided")]

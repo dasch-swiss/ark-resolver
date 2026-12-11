@@ -1,9 +1,6 @@
 // Copyright © 2015 - 2025 Swiss National Data and Service Center for the Humanities and/or DaSCH Service Platform contributors.
 // SPDX-License-Identifier: Apache-2.0
 
-//! PyO3 adapter for ARK URL information processing.
-//! Provides Python bindings for the Rust ARK URL info functionality.
-
 #![allow(unexpected_cfgs)]
 #![allow(clippy::useless_conversion)]
 
@@ -19,12 +16,8 @@ use pyo3::prelude::*;
 use std::collections::HashMap;
 use uuid::Uuid;
 
-// Import the Python ArkUrlException
 pyo3::import_exception!(ark_resolver.ark_url, ArkUrlException);
 
-/// PyO3 wrapper for ArkUrlInfo providing Python compatibility.
-// pyo3 0.29 makes the `FromPyObject` derive for Clone pyclasses opt-in; opt in
-// explicitly to preserve the auto-derived extraction behavior from pyo3 0.24.
 #[pyclass(name = "ArkUrlInfo", from_py_object)]
 #[derive(Debug, Clone)]
 pub struct PyArkUrlInfo {
@@ -34,7 +27,6 @@ pub struct PyArkUrlInfo {
 
 #[pymethods]
 impl PyArkUrlInfo {
-    /// Creates a new ArkUrlInfo instance by parsing the given ARK ID.
     #[new]
     fn new(settings: ArkUrlSettings, ark_id: String) -> PyResult<Self> {
         let parser = ArkUrlParsingAdapter::new(&settings);
@@ -54,12 +46,10 @@ impl PyArkUrlInfo {
         })
     }
 
-    /// Returns the formatted timestamp of the ARK URL.
     fn get_timestamp(&self) -> Option<String> {
         self.inner.get_timestamp()
     }
 
-    /// Returns the redirect URL for this ARK URL.
     fn to_redirect_url(&self) -> PyResult<String> {
         let parser = ArkUrlParsingAdapter::new(&self.settings);
         let config = ConfigurationAdapter::new(&self.settings);
@@ -73,7 +63,6 @@ impl PyArkUrlInfo {
             .map_err(|e| PyErr::new::<ArkUrlException, _>(e.to_string()))
     }
 
-    /// Returns the resource IRI for this ARK URL.
     fn to_resource_iri(&self) -> PyResult<String> {
         let parser = ArkUrlParsingAdapter::new(&self.settings);
         let config = ConfigurationAdapter::new(&self.settings);
@@ -87,7 +76,6 @@ impl PyArkUrlInfo {
             .map_err(|e| PyErr::new::<ArkUrlException, _>(e.to_string()))
     }
 
-    /// Returns the DSP redirect URL for this ARK URL.
     fn to_dsp_redirect_url(&self) -> PyResult<String> {
         let parser = ArkUrlParsingAdapter::new(&self.settings);
         let config = ConfigurationAdapter::new(&self.settings);
@@ -101,12 +89,10 @@ impl PyArkUrlInfo {
             .map_err(|e| PyErr::new::<ArkUrlException, _>(e.to_string()))
     }
 
-    /// Returns the template dictionary for this ARK URL.
     fn template_dict(&self) -> PyResult<HashMap<String, String>> {
         Ok(self.inner.to_template_dict())
     }
 
-    // Python properties to maintain compatibility
     #[getter]
     fn url_version(&self) -> u8 {
         self.inner.url_version
@@ -126,11 +112,8 @@ impl PyArkUrlInfo {
     fn value_id(&self) -> Option<String> {
         self.inner.value_id.clone()
     }
-
-    // Note: timestamp is accessed via get_timestamp() method, not as a property
 }
 
-/// Adapter for ARK URL parsing operations.
 struct ArkUrlParsingAdapter<'a> {
     settings: &'a ArkUrlSettings,
 }
@@ -186,7 +169,6 @@ impl ArkUrlParsingPort for ArkUrlParsingAdapter<'_> {
     }
 }
 
-/// Adapter for configuration operations.
 struct ConfigurationAdapter<'a> {
     settings: &'a ArkUrlSettings,
 }
@@ -241,7 +223,6 @@ impl ConfigurationPort for ConfigurationAdapter<'_> {
     }
 }
 
-/// Adapter for template operations.
 struct TemplateAdapter;
 
 impl TemplatePort for TemplateAdapter {
@@ -257,7 +238,6 @@ impl TemplatePort for TemplateAdapter {
             result = result.replace(&placeholder, value);
         }
 
-        // Also handle simple $key format (without braces)
         for (key, value) in values {
             let placeholder = format!("${key}");
             result = result.replace(&placeholder, value);
@@ -271,19 +251,16 @@ impl TemplatePort for TemplateAdapter {
     }
 }
 
-/// Adapter for UUID generation operations.
 struct UuidGenerationAdapter;
 
 impl UuidGenerationPort for UuidGenerationAdapter {
     fn generate_v5_uuid(&self, input: &str) -> Result<String, ArkUrlInfoError> {
-        // Generate UUID v5 using the DaSCH namespace
         let namespace = Uuid::parse_str("cace8b00-717e-50d5-bcb9-486f39d733a2")
             .map_err(|e| ArkUrlInfoError::uuid_processing_failed(e.to_string()))?;
 
         let uuid = Uuid::new_v5(&namespace, input.as_bytes());
         let uuid_bytes = uuid.as_bytes();
 
-        // Convert to base64 URL-safe encoding without padding
         let base64_encoded = base64::prelude::BASE64_URL_SAFE_NO_PAD.encode(uuid_bytes);
 
         Ok(base64_encoded)
@@ -293,12 +270,6 @@ impl UuidGenerationPort for UuidGenerationAdapter {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn test_ark_url_parsing_adapter() {
-        // Test that the adapter structure is correct
-        // FIXME: We can't easily test with real settings without configuration files
-    }
 
     #[test]
     fn test_template_adapter() {
@@ -326,9 +297,8 @@ mod tests {
         let result = adapter.generate_v5_uuid("test-input");
         assert!(result.is_ok());
 
-        // The result should be a valid base64 string
         let uuid_str = result.unwrap();
         assert!(!uuid_str.is_empty());
-        assert!(!uuid_str.contains("=")); // Should not have padding
+        assert!(!uuid_str.contains("="));
     }
 }

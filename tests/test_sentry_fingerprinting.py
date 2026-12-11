@@ -1,9 +1,3 @@
-"""Unit tests for custom Sentry fingerprinting.
-
-Verifies that shadow execution events and route error handlers use custom
-fingerprinting to group Sentry issues by category, not by individual input.
-"""
-
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
@@ -18,7 +12,6 @@ def _make_result(
     python_result: str = "http://example.com/a",
     rust_result: str = "http://example.com/b",
 ) -> ParallelExecutionResult:
-    """Helper to create a ParallelExecutionResult for testing."""
     return ParallelExecutionResult(
         python_result=python_result,
         rust_result=rust_result,
@@ -31,11 +24,8 @@ def _make_result(
 
 
 class TestParallelExecutorSentryFingerprinting:
-    """Tests for ParallelExecutor.track_with_sentry() fingerprinting."""
-
     @patch("ark_resolver.parallel_execution.sentry_sdk")
     def test_mismatch_uses_fingerprint(self, mock_sentry):
-        """Verify MISMATCH events use operation-based fingerprinting."""
         mock_scope = MagicMock()
         mock_sentry.push_scope.return_value.__enter__ = MagicMock(return_value=mock_scope)
         mock_sentry.push_scope.return_value.__exit__ = MagicMock(return_value=False)
@@ -44,7 +34,6 @@ class TestParallelExecutorSentryFingerprinting:
         result = _make_result(ComparisonResult.MISMATCH, operation="redirect")
         executor.track_with_sentry(result)
 
-        # Verify fingerprint is set for grouping
         assert mock_scope.fingerprint == ["shadow", "redirect", "mismatch"]
         mock_scope.set_tag.assert_any_call("shadow.operation", "redirect")
         mock_scope.set_tag.assert_any_call("shadow.comparison", "mismatch")
@@ -53,7 +42,6 @@ class TestParallelExecutorSentryFingerprinting:
 
     @patch("ark_resolver.parallel_execution.sentry_sdk")
     def test_rust_error_uses_fingerprint(self, mock_sentry):
-        """Verify RUST_ERROR events use operation-based fingerprinting."""
         mock_scope = MagicMock()
         mock_sentry.push_scope.return_value.__enter__ = MagicMock(return_value=mock_scope)
         mock_sentry.push_scope.return_value.__exit__ = MagicMock(return_value=False)
@@ -67,7 +55,6 @@ class TestParallelExecutorSentryFingerprinting:
 
     @patch("ark_resolver.parallel_execution.sentry_sdk")
     def test_match_does_not_capture_message(self, mock_sentry):
-        """Verify MATCH events do not send Sentry messages."""
         executor = ParallelExecutor()
         result = _make_result(ComparisonResult.MATCH)
         executor.track_with_sentry(result)
@@ -77,7 +64,6 @@ class TestParallelExecutorSentryFingerprinting:
 
     @patch("ark_resolver.parallel_execution.sentry_sdk")
     def test_both_error_does_not_capture_message(self, mock_sentry):
-        """Verify BOTH_ERROR events do not send Sentry messages (both failed, nothing to compare)."""
         executor = ParallelExecutor()
         result = _make_result(ComparisonResult.BOTH_ERROR)
         executor.track_with_sentry(result)
@@ -87,7 +73,6 @@ class TestParallelExecutorSentryFingerprinting:
 
     @patch("ark_resolver.parallel_execution.sentry_sdk")
     def test_mismatch_truncates_results(self, mock_sentry):
-        """Verify shadow_details context truncates long results."""
         mock_scope = MagicMock()
         mock_sentry.push_scope.return_value.__enter__ = MagicMock(return_value=mock_scope)
         mock_sentry.push_scope.return_value.__exit__ = MagicMock(return_value=False)

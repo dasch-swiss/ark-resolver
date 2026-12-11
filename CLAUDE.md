@@ -17,7 +17,7 @@ The coding agent MUST ask questions about code coverage and if adding new unit t
 
 ## Conventions
 
-Coding conventions (business-rule comments, the served/shadow implementation rules, testing, commits) are in CONVENTIONS.md, imported here so every session loads them:
+Coding conventions (no comments, including docstrings; the served/shadow implementation rules, testing, commits) are in CONVENTIONS.md, imported here so every session loads them:
 
 @CONVENTIONS.md
 

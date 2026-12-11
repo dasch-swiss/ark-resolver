@@ -1,7 +1,6 @@
 use regex::Regex;
 use std::collections::HashMap;
 
-/// Core domain configuration for ARK URL settings
 #[derive(Debug, Clone)]
 pub struct ArkConfig {
     pub ark_external_host: String,
@@ -75,7 +74,6 @@ impl ArkConfig {
     }
 }
 
-/// Project-specific configuration wrapper
 #[derive(Debug, Clone)]
 pub struct ProjectConfig {
     pub config: HashMap<String, String>,
@@ -110,7 +108,6 @@ impl ProjectConfig {
     }
 }
 
-/// Registry of all project configurations
 #[derive(Debug, Clone)]
 pub struct SettingsRegistry {
     pub projects: HashMap<String, ProjectConfig>,
@@ -139,7 +136,6 @@ impl SettingsRegistry {
     }
 }
 
-/// Core settings domain object containing all configuration data
 #[derive(Debug, Clone)]
 pub struct Settings {
     pub ark_config: ArkConfig,
@@ -178,7 +174,6 @@ impl Settings {
     }
 }
 
-/// Compiled regex patterns for ARK URL matching
 #[derive(Debug, Clone)]
 pub struct CompiledRegexes {
     pub resource_iri_regex: Regex,
@@ -195,7 +190,6 @@ impl CompiledRegexes {
         }
     }
 
-    /// Match resource IRI and extract components
     pub fn match_resource_iri(&self, resource_iri: &str) -> Option<(String, String)> {
         self.resource_iri_regex
             .captures(resource_iri)
@@ -207,7 +201,6 @@ impl CompiledRegexes {
             })
     }
 
-    /// Match ARK path and extract components
     #[allow(clippy::type_complexity)]
     pub fn match_ark_path(
         &self,
@@ -236,7 +229,6 @@ impl CompiledRegexes {
         })
     }
 
-    /// Match V0 ARK path and extract components
     pub fn match_v0_ark_path(
         &self,
         v0_ark_path: &str,
@@ -253,7 +245,6 @@ impl CompiledRegexes {
     }
 }
 
-/// Complete settings domain object with compiled regexes
 #[derive(Debug, Clone)]
 pub struct SettingsWithRegexes {
     pub settings: Settings,

@@ -1,13 +1,6 @@
 # Copyright © 2015 - 2025 Swiss National Data and Service Center for the Humanities and/or DaSCH Service Platform contributors.
 # SPDX-License-Identifier: Apache-2.0
 
-"""Client ARK failures are not Sentry events. Server failures still are.
-
-The production client reports them three ways: the logging integration (error
-logs, including exc_info from parallel execution), sanic's logger for
-"Invalid ARK ID" lines, and explicit capture_message / capture_exception calls.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -96,7 +89,6 @@ def _ok() -> str:
 
 @pytest.fixture
 def sentry_events():
-    """Events the production before_send would keep. Nothing is sent on the network."""
     events: list[Event] = []
 
     def before_send(event: "Event", hint: "Hint") -> "Event | None":
@@ -125,8 +117,6 @@ def app() -> Sanic:
 
 
 class TestReportErrorToSentry:
-    """Explicit capture is the pre-validation path (no exception) and the classified-exception path."""
-
     @patch("ark_resolver.error_diagnostics.sentry_sdk")
     def test_client_diagnostics_are_not_captured(self, mock_sentry: MagicMock):
         diagnostics = [
@@ -182,7 +172,6 @@ def test_sentry_init_installs_the_client_error_filter(monkeypatch: pytest.Monkey
 
     monkeypatch.setattr("ark_resolver.ark.sentry_sdk.init", fake_init)
     monkeypatch.setenv("ARK_SENTRY_DSN", _TEST_DSN)
-    # Sanic's listener decorator hides the original coroutine type.
     start = cast("Callable[[Any], Coroutine[Any, Any, None]]", ark.init_tracing_and_sentry)
     asyncio.run(start(None))
     assert captured["before_send"] is sentry_before_send
@@ -245,8 +234,6 @@ class TestParallelExecutionLogging:
 
 
 class TestLoggingIntegration:
-    """The Sentry logging integration turns error logs into events. before_send is the backstop."""
-
     def test_logged_ark_exception_is_not_an_event(self, sentry_events: list[Event]):
         log = logging.getLogger("test.sentry.ark")
         try:

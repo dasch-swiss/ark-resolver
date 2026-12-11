@@ -19,17 +19,14 @@ mod adapters;
 pub fn initialize_debug_tracing() -> PyResult<()> {
     use tracing_subscriber::{fmt, EnvFilter};
 
-    // BR: Prevent multiple tracing initialization in multiprocessing context
     static TRACING_INITIALIZED: std::sync::Once = std::sync::Once::new();
 
     let init_result = Ok(());
     TRACING_INITIALIZED.call_once(|| {
-        // Initialize tracing for debug logging with environment control
         let filter = EnvFilter::try_from_default_env()
             .or_else(|_| EnvFilter::try_new("ark_resolver=debug,reqwest=debug,hyper=debug"))
             .unwrap();
 
-        // Use try_init to gracefully handle existing global subscriber
         match fmt::Subscriber::builder()
             .with_env_filter(filter)
             .with_target(true)
@@ -41,8 +38,6 @@ pub fn initialize_debug_tracing() -> PyResult<()> {
                 tracing::info!("Debug tracing initialized - use RUST_LOG to control verbosity");
             }
             Err(e) => {
-                // This is expected when Sentry or other tracing integration is already active
-                // The environment logging will still work through Python logging
                 tracing::debug!(
                     "Debug tracing initialization skipped - subscriber already active: {e}"
                 );
@@ -56,37 +51,24 @@ pub fn initialize_debug_tracing() -> PyResult<()> {
 #[cfg(feature = "pyo3")]
 use crate::adapters::environment::env_logger::log_environment_variables_python;
 
-/// Log all relevant environment variables with their values and defaults
-/// This is a PyO3 wrapper that delegates to the environment logger module
 #[cfg(feature = "pyo3")]
 #[pyfunction]
 pub fn log_environment_variables(py: Python<'_>) -> PyResult<()> {
     log_environment_variables_python(py)
 }
 
-/// Add a check digit to a UUID and escape hyphens for ARK URL compatibility.
-///
-/// This is the PyO3 wrapper for the UUID processing function.
-/// It adds a check digit to the given UUID and escapes all hyphens as equals signs.
 #[pyfunction]
 pub fn add_check_digit_and_escape(uuid: String) -> PyResult<String> {
     uuid_add_check_digit_and_escape(uuid)
 }
 
-/// Unescape and validate a UUID from an ARK URL.
-///
-/// This is the PyO3 wrapper for the UUID validation function.
-/// It unescapes the UUID, validates it using check digit validation, and returns
-/// the UUID without the check digit.
 #[pyfunction]
 pub fn unescape_and_validate_uuid(ark_url: String, escaped_uuid: String) -> PyResult<String> {
     uuid_unescape_and_validate_uuid(ark_url, escaped_uuid)
 }
 
-/// Create Python module and add the functions and classes to it
 #[pymodule]
 fn _rust(_py: Python, m: &Bound<'_, PyModule>) -> PyResult<()> {
-    // Check digit functions
     m.add_function(wrap_pyfunction!(is_valid, m)?)?;
     m.add_function(wrap_pyfunction!(calculate_check_digit, m)?)?;
     m.add_function(wrap_pyfunction!(calculate_modulus, m)?)?;
@@ -94,20 +76,16 @@ fn _rust(_py: Python, m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(to_int, m)?)?;
     m.add_function(wrap_pyfunction!(to_check_digit, m)?)?;
 
-    // UUID processing functions
     m.add_function(wrap_pyfunction!(add_check_digit_and_escape, m)?)?;
     m.add_function(wrap_pyfunction!(unescape_and_validate_uuid, m)?)?;
-    // Settings and tracing functions
     m.add_function(wrap_pyfunction!(load_settings, m)?)?;
     m.add_function(wrap_pyfunction!(initialize_debug_tracing, m)?)?;
     #[cfg(feature = "pyo3")]
     m.add_function(wrap_pyfunction!(log_environment_variables, m)?)?;
     m.add_class::<ArkUrlSettings>()?;
 
-    // ARK URL formatter
     m.add_class::<ArkUrlFormatter>()?;
 
-    // ARK URL info
     m.add_class::<PyArkUrlInfo>()?;
 
     Ok(())

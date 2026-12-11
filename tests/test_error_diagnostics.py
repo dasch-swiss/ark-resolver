@@ -1,7 +1,6 @@
 # Copyright © 2015 - 2025 Swiss National Data and Service Center for the Humanities and/or DaSCH Service Platform contributors.
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for structured error diagnostics module."""
 
 from http import HTTPStatus
 
@@ -15,10 +14,6 @@ from ark_resolver.error_diagnostics import ArkErrorDiagnostic
 from ark_resolver.error_diagnostics import classify_exception
 from ark_resolver.error_diagnostics import diagnose_non_ark_path
 from ark_resolver.error_diagnostics import pre_validate_ark
-
-# ──────────────────────────────────────────────────────────────────────
-# Pre-validation: HTML entity corruption
-# ──────────────────────────────────────────────────────────────────────
 
 
 class TestPreValidateHtmlEntities:
@@ -51,23 +46,16 @@ class TestPreValidateHtmlEntities:
         assert "ark:/72163/1/080E/Yw_JcLphScqZSPBFNJxtYg<" in diag.hint
 
     def test_numeric_decimal_entity_cleaned(self):
-        """Numeric decimal entity &#123; should resolve to '{' in hint."""
         diag = pre_validate_ark("ark:/72163/1/0001/test&#123;abc")
         assert diag is not None
         assert diag.code == ArkErrorCode.HTML_ENTITY_CORRUPTION
         assert "test{abc" in diag.hint
 
     def test_numeric_hex_entity_cleaned(self):
-        """Numeric hex entity &#x7B; should resolve to '{' in hint."""
         diag = pre_validate_ark("ark:/72163/1/0001/test&#x7B;abc")
         assert diag is not None
         assert diag.code == ArkErrorCode.HTML_ENTITY_CORRUPTION
         assert "test{abc" in diag.hint
-
-
-# ──────────────────────────────────────────────────────────────────────
-# Pre-validation: Trailing junk
-# ──────────────────────────────────────────────────────────────────────
 
 
 class TestPreValidateTrailingJunk:
@@ -94,14 +82,8 @@ class TestPreValidateTrailingJunk:
         assert diag.code == ArkErrorCode.TRAILING_JUNK
 
 
-# ──────────────────────────────────────────────────────────────────────
-# Pre-validation: UUID length checks
-# ──────────────────────────────────────────────────────────────────────
-
-
 class TestPreValidateUuidLength:
     def test_detects_truncated_uuid_16_chars(self):
-        """UUID with only 16 chars (like real Sentry error ARK-RESOLVER-1BB)."""
         diag = pre_validate_ark("ark:/72163/1/0105/bHuHkm9FQ767zrFy")
         assert diag is not None
         assert diag.code == ArkErrorCode.UUID_TOO_SHORT
@@ -111,54 +93,47 @@ class TestPreValidateUuidLength:
         assert "truncated" in diag.hint
 
     def test_detects_uuid_missing_check_digit_22_chars(self):
-        """UUID with 22 chars is missing its check digit."""
         diag = pre_validate_ark("ark:/72163/1/080E/Yw_JcLphScqZSPBFNJxtYg")
         assert diag is not None
         assert diag.code == ArkErrorCode.UUID_TOO_SHORT
         assert "22" in diag.message
 
     def test_valid_uuid_23_chars_passes(self):
-        """23 chars is the expected length — pre-validation should pass."""
         diag = pre_validate_ark("ark:/72163/1/0001/cmfk1DMHRBiR4=_6HXpEFAn")
         assert diag is None
 
     def test_detects_excessively_long_uuid(self):
-        """UUID way too long indicates something appended."""
         long_uuid = "A" * 60
         diag = pre_validate_ark(f"ark:/72163/1/0001/{long_uuid}")
         assert diag is not None
         assert diag.code == ArkErrorCode.UUID_TOO_LONG
 
     def test_slightly_long_uuid_passes_pre_validation(self):
-        """UUIDs slightly over 23 chars pass pre-validation (could be value path or timestamp)."""
         diag = pre_validate_ark("ark:/72163/1/0001/cmfk1DMHRBiR4=_6HXpEFAnXX")
         assert diag is None
 
+    def test_uuid_at_thirty_extra_characters_passes_pre_validation(self):
+        diag = pre_validate_ark(f"ark:/72163/1/0001/{'A' * 53}")
+        assert diag is None
 
-# ──────────────────────────────────────────────────────────────────────
-# Pre-validation: V0 ARKs and clean inputs
-# ──────────────────────────────────────────────────────────────────────
+    def test_uuid_one_past_thirty_extra_characters_is_too_long(self):
+        diag = pre_validate_ark(f"ark:/72163/1/0001/{'A' * 54}")
+        assert diag is not None
+        assert diag.code == ArkErrorCode.UUID_TOO_LONG
 
 
 class TestPreValidateCleanInputs:
     def test_v0_ark_passes(self):
-        """V0 ARKs don't have UUID format — pre-validation should not flag them."""
         diag = pre_validate_ark("ark:/72163/080c-779b9990a0c3f-6e")
         assert diag is None
 
     def test_bare_ark_prefix_with_naan_passes(self):
-        """Just NAAN without project — pre-validation should pass (let parser handle it)."""
         diag = pre_validate_ark("ark:/72163/1")
         assert diag is None
 
     def test_completely_valid_v1_ark_passes(self):
         diag = pre_validate_ark("ark:/72163/1/0001/cmfk1DMHRBiR4=_6HXpEFAn")
         assert diag is None
-
-
-# ──────────────────────────────────────────────────────────────────────
-# Exception classification: KeyError (unknown project)
-# ──────────────────────────────────────────────────────────────────────
 
 
 class TestClassifyUnknownProject:
@@ -188,11 +163,6 @@ class TestClassifyKeyError:
         assert "environment" in diag.hint
 
 
-# ──────────────────────────────────────────────────────────────────────
-# Exception classification: CheckDigitException
-# ──────────────────────────────────────────────────────────────────────
-
-
 class TestClassifyCheckDigitException:
     def test_check_digit_exception(self):
         diag = classify_exception(
@@ -202,11 +172,6 @@ class TestClassifyCheckDigitException:
         assert diag.code == ArkErrorCode.INVALID_CHECK_DIGIT
         assert diag.http_status == HTTPStatus.BAD_REQUEST
         assert "check digit" in diag.hint.lower()
-
-
-# ──────────────────────────────────────────────────────────────────────
-# Exception classification: ArkUrlException variants
-# ──────────────────────────────────────────────────────────────────────
 
 
 class TestClassifyArkUrlException:
@@ -247,11 +212,6 @@ class TestClassifyArkUrlException:
         assert diag.http_status == HTTPStatus.BAD_REQUEST
 
 
-# ──────────────────────────────────────────────────────────────────────
-# Non-ARK path diagnostic
-# ──────────────────────────────────────────────────────────────────────
-
-
 class TestDiagnoseNonArkPath:
     def test_favicon(self):
         diag = diagnose_non_ark_path("favicon.ico")
@@ -263,11 +223,6 @@ class TestDiagnoseNonArkPath:
     def test_random_path(self):
         diag = diagnose_non_ark_path("some/random/path")
         assert diag.code == ArkErrorCode.NOT_AN_ARK
-
-
-# ──────────────────────────────────────────────────────────────────────
-# Serialization: to_dict()
-# ──────────────────────────────────────────────────────────────────────
 
 
 class TestSerialization:
@@ -300,7 +255,6 @@ class TestSerialization:
         assert "detail" not in d["error"]
 
     def test_error_code_is_string(self):
-        """Error code should be a plain string in the dict, not an Enum repr."""
         diag = ArkErrorDiagnostic(
             code=ArkErrorCode.HTML_ENTITY_CORRUPTION,
             message="test",

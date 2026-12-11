@@ -1,11 +1,3 @@
-"""
-Comparative parity tests for the convert pipeline.
-
-Runs the same inputs through the Python and Rust implementations of each step the
-/convert route chains (to_resource_iri, get_timestamp, resource_iri_to_ark_id) and
-asserts identical output per step, so a mismatch names the step that diverged.
-"""
-
 import os
 
 import pytest
@@ -73,7 +65,6 @@ def test_timestamp_parity(python_settings, rust_settings, ark_id):
 
 @CONVERTIBLE
 def test_converted_ark_id_parity(python_settings, rust_settings, ark_id):
-    """The full chain the /convert route runs, end to end."""
     python_info = PythonArkUrlInfo(python_settings, ark_id)
     python_ark = PythonArkUrlFormatter(python_settings).resource_iri_to_ark_id(
         resource_iri=python_info.to_resource_iri(), timestamp=python_info.get_timestamp()
@@ -103,7 +94,6 @@ def test_converted_ark_id_parity(python_settings, rust_settings, ark_id):
     ],
 )
 def test_convert_error_parity(python_settings, rust_settings, ark_id):
-    """An ARK that cannot be converted fails in both implementations."""
     python_error = None
     rust_error = None
     try:

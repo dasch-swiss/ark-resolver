@@ -1,9 +1,3 @@
-//! Container healthcheck for the ark-resolver image.
-//!
-//! The distroless image has no shell, curl or jq, so deployments run this
-//! binary directly: `["CMD", "/app/healthcheck"]`. It asks the server's own
-//! `/health` endpoint and exits 0 only when it answers `{"status": "ok"}`.
-
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::process::ExitCode;
@@ -52,7 +46,6 @@ fn fetch_health(addr: SocketAddr) -> Result<Vec<u8>, String> {
         .set_read_timeout(Some(TIMEOUT))
         .and_then(|()| stream.set_write_timeout(Some(TIMEOUT)))
         .map_err(|e| format!("cannot set socket timeouts: {e}"))?;
-    // HTTP/1.0 with `Connection: close` lets us read the response to EOF.
     stream
         .write_all(b"GET /health HTTP/1.0\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
         .map_err(|e| format!("cannot send request: {e}"))?;
@@ -63,7 +56,6 @@ fn fetch_health(addr: SocketAddr) -> Result<Vec<u8>, String> {
     Ok(response)
 }
 
-/// Returns the body of a `200` response, decoding chunked transfer encoding.
 fn parse_ok_response(response: &[u8]) -> Result<Vec<u8>, String> {
     let split = response
         .windows(4)
@@ -120,7 +112,6 @@ mod tests {
     use std::net::TcpListener;
     use std::thread;
 
-    /// Serves one canned response on an ephemeral port and returns its address.
     fn serve_once(response: &'static [u8]) -> SocketAddr {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();

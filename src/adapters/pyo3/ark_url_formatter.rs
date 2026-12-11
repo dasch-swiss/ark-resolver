@@ -1,5 +1,3 @@
-//! PyO3 adapter for ARK URL formatting operations.
-//! This adapter provides a Python-compatible interface that maintains exact API compatibility.
 #![allow(clippy::useless_conversion)]
 use crate::adapters::pyo3::settings::ArkUrlSettings;
 use ark_resolver_core::errors::ark_url_formatter::ArkUrlFormatterError;
@@ -9,12 +7,9 @@ use ark_resolver_core::use_cases::ark_url_formatter::{
 };
 use pyo3::{exceptions::PyValueError, pyclass, pymethods, PyResult};
 
-/// Convert domain errors to PyO3 errors
 fn convert_error(error: ArkUrlFormatterError) -> pyo3::PyErr {
-    // Map to the same exception type as the original Python implementation
     match error {
         ArkUrlFormatterError::InvalidResourceIri(msg) => {
-            // In Python, this becomes ArkUrlException
             PyValueError::new_err(format!("Invalid resource IRI: {msg}"))
         }
         ArkUrlFormatterError::InvalidProjectId(msg) => {
@@ -38,7 +33,6 @@ fn convert_error(error: ArkUrlFormatterError) -> pyo3::PyErr {
     }
 }
 
-/// Configuration adapter that bridges ArkUrlSettings to ArkUrlFormatterConfig
 struct SettingsConfigAdapter {
     settings: ArkUrlSettings,
 }
@@ -80,7 +74,6 @@ impl ArkUrlFormatterConfig for SettingsConfigAdapter {
     }
 
     fn get_resource_iri_pattern(&self) -> Result<String, ArkUrlFormatterError> {
-        // This is the pattern used in the original Python implementation
         Ok(r"^http://rdfh\.ch/([0-9A-Fa-f]{4})/(.*)$".to_string())
     }
 
@@ -94,10 +87,6 @@ impl ArkUrlFormatterConfig for SettingsConfigAdapter {
     }
 }
 
-/// PyO3 class for ARK URL formatting operations.
-///
-/// This class provides exact API compatibility with the Python implementation
-/// while leveraging the hexagonal architecture underneath.
 #[pyclass]
 pub struct ArkUrlFormatter {
     service: ArkUrlFormatterService<SettingsConfigAdapter>,
@@ -105,7 +94,6 @@ pub struct ArkUrlFormatter {
 
 #[pymethods]
 impl ArkUrlFormatter {
-    /// Create a new ArkUrlFormatter with the given settings.
     #[new]
     #[pyo3(text_signature = "(settings)")]
     pub fn new(settings: ArkUrlSettings) -> Self {
@@ -115,9 +103,6 @@ impl ArkUrlFormatter {
         Self { service }
     }
 
-    /// Converts a DSP resource IRI (not values) to an ARK ID.
-    ///
-    /// This method maintains exact compatibility with the Python implementation.
     #[pyo3(signature = (resource_iri, timestamp=None))]
     pub fn resource_iri_to_ark_id(
         &self,
@@ -129,9 +114,6 @@ impl ArkUrlFormatter {
             .map_err(convert_error)
     }
 
-    /// Converts a DSP resource IRI to an ARK URL.
-    ///
-    /// This method maintains exact compatibility with the Python implementation.
     #[pyo3(signature = (resource_iri, value_id=None, timestamp=None))]
     pub fn resource_iri_to_ark_url(
         &self,
@@ -144,9 +126,6 @@ impl ArkUrlFormatter {
             .map_err(convert_error)
     }
 
-    /// Formats and returns a DSP ARK URL from the given parameters and configuration.
-    ///
-    /// This method maintains exact compatibility with the Python implementation.
     #[pyo3(signature = (project_id, resource_id_with_check_digit, value_id_with_check_digit=None, timestamp=None))]
     pub fn format_ark_url(
         &self,
@@ -221,8 +200,8 @@ mod tests {
             .unwrap();
 
         assert!(result.starts_with("ark:/00000/1/0001/"));
-        assert!(result.contains("cmfk1DMHRBiR4=_6HXpEFA")); // hyphen should be escaped
-        assert!(result.ends_with("n")); // should end with check digit
+        assert!(result.contains("cmfk1DMHRBiR4=_6HXpEFA"));
+        assert!(result.ends_with("n"));
     }
 
     #[test]
@@ -253,7 +232,7 @@ mod tests {
 
         assert!(result.starts_with("https://ark.example.org/ark:/00000/1/0001/"));
         assert!(result.contains("cmfk1DMHRBiR4=_6HXpEFA"));
-        assert!(result.ends_with("n")); // should end with check digit
+        assert!(result.ends_with("n"));
     }
 
     #[test]
@@ -339,7 +318,6 @@ mod tests {
         let settings = get_test_settings();
         let formatter = ArkUrlFormatter::new(settings);
 
-        // Test using the port interface
         let result = formatter
             .resource_iri_to_ark_id("http://rdfh.ch/0001/cmfk1DMHRBiR4-_6HXpEFA", None)
             .unwrap();

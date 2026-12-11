@@ -1,23 +1,13 @@
-/// Error types for ARK URL formatting operations.
-/// This module defines domain-specific errors for ARK URL formatting failures.
 use std::fmt;
 
-/// Errors that can occur during ARK URL formatting operations.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ArkUrlFormatterError {
-    /// Invalid resource IRI format or content
     InvalidResourceIri(String),
-    /// Invalid project ID (e.g., empty)
     InvalidProjectId(String),
-    /// Invalid resource ID (e.g., empty)
     InvalidResourceId(String),
-    /// Invalid timestamp format
     InvalidTimestamp(String),
-    /// Invalid regex pattern for resource IRI parsing
     InvalidRegexPattern(String),
-    /// Configuration error (missing required settings)
     MissingConfiguration(String),
-    /// UUID processing error
     UuidProcessingError(String),
 }
 
@@ -51,7 +41,6 @@ impl fmt::Display for ArkUrlFormatterError {
 
 impl std::error::Error for ArkUrlFormatterError {}
 
-/// Convenience type alias for Results with ArkUrlFormatterError.
 pub type ArkUrlFormatterResult<T> = Result<T, ArkUrlFormatterError>;
 
 #[cfg(test)]
@@ -94,7 +83,6 @@ mod tests {
             ArkUrlFormatterError::UuidProcessingError("test".to_string()),
         ];
 
-        // Ensure all errors implement Display
         for error in errors {
             assert!(!error.to_string().is_empty());
         }

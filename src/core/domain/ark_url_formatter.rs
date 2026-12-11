@@ -1,10 +1,5 @@
-/// Pure domain logic for ARK URL formatting operations.
-/// This module contains formatting functions without any external dependencies.
 use crate::errors::ark_url_formatter::ArkUrlFormatterError;
 
-/// Validates and extracts components from a DSP resource IRI.
-///
-/// Returns a tuple of (project_id, resource_id) if the IRI is valid.
 pub fn parse_resource_iri(
     resource_iri: &str,
     resource_iri_pattern: &str,
@@ -33,9 +28,6 @@ pub fn parse_resource_iri(
     Ok((project_id, resource_id))
 }
 
-/// Formats an ARK ID from the given components.
-///
-/// This creates the ark:/ identifier format without the HTTP URL wrapper.
 pub fn format_ark_id(
     ark_naan: &str,
     dsp_ark_version: &str,
@@ -55,7 +47,6 @@ pub fn format_ark_id(
     ark_id
 }
 
-/// Parameters for formatting ARK URLs
 pub struct ArkUrlParams<'a> {
     pub use_https: bool,
     pub external_host: &'a str,
@@ -67,9 +58,6 @@ pub struct ArkUrlParams<'a> {
     pub timestamp: Option<&'a str>,
 }
 
-/// Formats a complete ARK URL from the given components.
-///
-/// This creates the full HTTP(S) URL that can be used for redirection.
 pub fn format_ark_url(params: ArkUrlParams) -> String {
     let protocol = if params.use_https { "https" } else { "http" };
 
@@ -83,13 +71,11 @@ pub fn format_ark_url(params: ArkUrlParams) -> String {
         params.escaped_resource_id_with_check_digit
     );
 
-    // Add value ID if present
     if let Some(value_id) = params.escaped_value_id_with_check_digit {
         url.push('/');
         url.push_str(value_id);
     }
 
-    // Add timestamp if present
     if let Some(ts) = params.timestamp {
         url.push('.');
         url.push_str(ts);
@@ -98,9 +84,6 @@ pub fn format_ark_url(params: ArkUrlParams) -> String {
     url
 }
 
-/// Validates that a timestamp has the correct format.
-///
-/// This is a basic validation to ensure the timestamp is not empty.
 pub fn validate_timestamp(timestamp: &str) -> Result<(), ArkUrlFormatterError> {
     if timestamp.is_empty() {
         return Err(ArkUrlFormatterError::InvalidTimestamp(
@@ -110,7 +93,6 @@ pub fn validate_timestamp(timestamp: &str) -> Result<(), ArkUrlFormatterError> {
     Ok(())
 }
 
-/// Validates that a project ID is not empty.
 pub fn validate_project_id(project_id: &str) -> Result<(), ArkUrlFormatterError> {
     if project_id.is_empty() {
         return Err(ArkUrlFormatterError::InvalidProjectId(
@@ -120,7 +102,6 @@ pub fn validate_project_id(project_id: &str) -> Result<(), ArkUrlFormatterError>
     Ok(())
 }
 
-/// Validates that a resource ID is not empty.
 pub fn validate_resource_id(resource_id: &str) -> Result<(), ArkUrlFormatterError> {
     if resource_id.is_empty() {
         return Err(ArkUrlFormatterError::InvalidResourceId(

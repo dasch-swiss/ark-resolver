@@ -1,11 +1,8 @@
 // Copyright © 2015 - 2025 Swiss National Data and Service Center for the Humanities and/or DaSCH Service Platform contributors.
 // SPDX-License-Identifier: Apache-2.0
 
-//! Error types for ARK URL information processing.
-
 use thiserror::Error;
 
-/// Errors that can occur during ARK URL information processing.
 #[derive(Error, Debug, Clone, PartialEq)]
 pub enum ArkUrlInfoError {
     #[error("Invalid ARK ID: {ark_id}")]
@@ -43,56 +40,48 @@ pub enum ArkUrlInfoError {
 }
 
 impl ArkUrlInfoError {
-    /// Creates a new InvalidArkId error.
     pub fn invalid_ark_id(ark_id: impl Into<String>) -> Self {
         Self::InvalidArkId {
             ark_id: ark_id.into(),
         }
     }
 
-    /// Creates a new VersionMismatch error.
     pub fn version_mismatch(ark_id: impl Into<String>) -> Self {
         Self::VersionMismatch {
             ark_id: ark_id.into(),
         }
     }
 
-    /// Creates a new Version0NotAllowed error.
     pub fn version_0_not_allowed(ark_id: impl Into<String>) -> Self {
         Self::Version0NotAllowed {
             ark_id: ark_id.into(),
         }
     }
 
-    /// Creates a new TemplateNotFound error.
     pub fn template_not_found(template_name: impl Into<String>) -> Self {
         Self::TemplateNotFound {
             template_name: template_name.into(),
         }
     }
 
-    /// Creates a new TemplateSubstitutionFailed error.
     pub fn template_substitution_failed(message: impl Into<String>) -> Self {
         Self::TemplateSubstitutionFailed {
             message: message.into(),
         }
     }
 
-    /// Creates a new UuidProcessingFailed error.
     pub fn uuid_processing_failed(message: impl Into<String>) -> Self {
         Self::UuidProcessingFailed {
             message: message.into(),
         }
     }
 
-    /// Creates a new ConfigurationError.
     pub fn configuration_error(message: impl Into<String>) -> Self {
         Self::ConfigurationError {
             message: message.into(),
         }
     }
 
-    /// Creates a new StringTemplateError.
     pub fn string_template_error(message: impl Into<String>) -> Self {
         Self::StringTemplateError {
             message: message.into(),
@@ -100,7 +89,6 @@ impl ArkUrlInfoError {
     }
 }
 
-/// Type alias for Results using ArkUrlInfoError.
 pub type ArkUrlInfoResult<T> = Result<T, ArkUrlInfoError>;
 
 #[cfg(test)]
