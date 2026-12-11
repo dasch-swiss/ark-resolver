@@ -4,12 +4,9 @@ use std::collections::HashMap;
 use ark_resolver_core::domain::settings::{ProjectConfig, SettingsRegistry};
 use ark_resolver_core::errors::settings::{SettingsError, SettingsResult};
 
-/// Common INI processing utilities for both HTTP and file system adapters
-/// BR: Configuration processing logic is centralized to ensure consistent behavior across adapters
 pub struct IniProcessor;
 
 impl IniProcessor {
-    /// Parse INI content from string
     pub fn parse_ini_from_content(
         content: &str,
         source_name: &str,
@@ -33,7 +30,6 @@ impl IniProcessor {
         Ok(raw_data)
     }
 
-    /// Parse INI content from file path
     pub fn parse_ini_from_file(
         file_path: &str,
     ) -> SettingsResult<HashMap<String, serde_json::Value>> {
@@ -54,7 +50,6 @@ impl IniProcessor {
         Ok(raw_data)
     }
 
-    /// Extract DEFAULT section from raw INI data
     pub fn extract_default_section(
         raw_data: &HashMap<String, serde_json::Value>,
     ) -> HashMap<String, String> {
@@ -70,7 +65,6 @@ impl IniProcessor {
             .unwrap_or_default()
     }
 
-    /// Convert raw INI data to project configurations
     pub fn convert_to_project_configs(
         raw_data: &HashMap<String, serde_json::Value>,
     ) -> HashMap<String, ProjectConfig> {
@@ -89,14 +83,12 @@ impl IniProcessor {
                 }
             }
 
-            // BR: Project configurations are case-insensitive and stored in lowercase for consistent lookup
             projects.insert(section.to_lowercase(), ProjectConfig::new(section_map));
         }
 
         projects
     }
 
-    /// Create SettingsRegistry from raw INI data
     pub fn create_settings_registry(
         raw_data: &HashMap<String, serde_json::Value>,
     ) -> SettingsRegistry {
@@ -105,7 +97,6 @@ impl IniProcessor {
         SettingsRegistry::new(projects, default_config)
     }
 
-    /// Flatten INI sections into a single key-value configuration map
     pub fn flatten_config_sections(
         raw_data: &HashMap<String, serde_json::Value>,
     ) -> HashMap<String, String> {
@@ -180,7 +171,7 @@ mod tests {
         let projects = IniProcessor::convert_to_project_configs(&raw_data);
         assert_eq!(projects.len(), 2);
         assert!(projects.contains_key("project1"));
-        assert!(projects.contains_key("project2")); // lowercase
+        assert!(projects.contains_key("project2"));
         assert!(!projects.contains_key("DEFAULT"));
 
         let project_config = projects.get("project1").unwrap();

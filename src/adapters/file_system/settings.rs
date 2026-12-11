@@ -11,16 +11,12 @@ use ark_resolver_core::ports::settings::{
     ConfigurationProvider, FileSystemProvider as FileSystemProviderTrait,
 };
 
-/// File system adapter for reading INI configuration files and HTTP URLs
-/// BR: FileSystem provider delegates HTTP requests to maintain separation of concerns
 pub struct FileSystemConfigurationProvider {
     http_provider: HttpConfigurationProvider,
 }
 
 impl FileSystemConfigurationProvider {
     pub fn new() -> Self {
-        // Embedding HTTP provider enables transparent handling of HTTP URLs
-        // without coupling the file system adapter to HTTP implementation details
         Self {
             http_provider: HttpConfigurationProvider::new(),
         }
@@ -30,7 +26,6 @@ impl FileSystemConfigurationProvider {
 #[async_trait]
 impl ConfigurationProvider for FileSystemConfigurationProvider {
     async fn load_registry(&self, registry_path: &str) -> SettingsResult<SettingsRegistry> {
-        // BR: HTTP URLs take precedence over file system paths for transparent configuration loading
         if HttpConfigurationProvider::is_http_url(registry_path) {
             return self.http_provider.load_registry(registry_path).await;
         }
@@ -46,7 +41,6 @@ impl ConfigurationProvider for FileSystemConfigurationProvider {
     }
 
     async fn load_config(&self, config_path: &str) -> SettingsResult<HashMap<String, String>> {
-        // BR: Configuration sources must support both local files and HTTP URLs transparently
         if HttpConfigurationProvider::is_http_url(config_path) {
             return self.http_provider.load_config(config_path).await;
         }
@@ -62,9 +56,6 @@ impl ConfigurationProvider for FileSystemConfigurationProvider {
     }
 }
 
-/// File system provider for direct file operations
-// Adapter for the core FileSystemProvider port (src/core/ports/settings.rs); no
-// production wiring constructs it yet, but it is exercised directly by tests.
 #[allow(dead_code)]
 pub struct FileSystemProvider;
 
@@ -151,7 +142,7 @@ Host = app.dasch.swiss
         assert_eq!(
             project_config.get("Host"),
             Some(&"app.dasch.swiss".to_string())
-        ); // Inherited from DEFAULT
+        );
 
         let project_config_080e = registry.get_project_config("080e").unwrap();
         assert_eq!(

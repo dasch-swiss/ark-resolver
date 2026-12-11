@@ -4,12 +4,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
 
-#################################################################################################
-# Functions for generating and validating check codes for base64url-encoded IDs. The algorithm
-# is based on org.apache.commons.validator.routines.checkdigit.ModulusCheckDigit.
-
-
-# The base64url alphabet (without padding) from RFC 4648, Table 2.
 base64url_alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 base64url_alphabet_length = len(base64url_alphabet)
 
@@ -19,7 +13,6 @@ class CheckDigitException(Exception):
         self.message = message
 
 
-# Checks whether a code with a check digit is valid.
 def is_valid(code: str) -> bool:
     if code is None or 0 == len(code):
         return False
@@ -31,7 +24,6 @@ def is_valid(code: str) -> bool:
         return False
 
 
-# Calculates the check digit for a code.
 def calculate_check_digit(code: str) -> str:
     if code is None or 0 == len(code):
         raise CheckDigitException("No code provided")
@@ -41,7 +33,6 @@ def calculate_check_digit(code: str) -> str:
     return to_check_digit(char_value)
 
 
-# Calculates the modulus for a code.
 def calculate_modulus(code: str, includes_check_digit: bool) -> int:
     length = len(code)
 
@@ -63,12 +54,10 @@ def calculate_modulus(code: str, includes_check_digit: bool) -> int:
     return total % base64url_alphabet_length
 
 
-# Calculates the weighted value of a character in the code at a specified position.
 def weighted_value(char_value: int, right_pos: int) -> int:
     return char_value * right_pos
 
 
-# Converts a character at a specified position to an integer value.
 def to_int(char: str) -> int:
     char_value = base64url_alphabet.find(char)
 
@@ -78,7 +67,6 @@ def to_int(char: str) -> int:
     return char_value
 
 
-# Converts an integer value to a check digit.
 def to_check_digit(char_value: int) -> str:
     if char_value < 0 or char_value >= base64url_alphabet_length:
         raise CheckDigitException(f"Invalid character value: {char_value}")

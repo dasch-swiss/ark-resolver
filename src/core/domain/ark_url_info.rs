@@ -1,13 +1,8 @@
 // Copyright © 2015 - 2025 Swiss National Data and Service Center for the Humanities and/or DaSCH Service Platform contributors.
 // SPDX-License-Identifier: Apache-2.0
 
-//! Domain layer for ARK URL information processing.
-//! Contains pure business logic without external dependencies.
-
 use std::collections::HashMap;
 
-/// Represents the core information extracted from an ARK URL.
-/// This is a pure domain object with no external dependencies.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ArkUrlInfo {
     pub url_version: u8,
@@ -18,7 +13,6 @@ pub struct ArkUrlInfo {
 }
 
 impl ArkUrlInfo {
-    /// Creates a new ArkUrlInfo instance with the given components.
     pub fn new(
         url_version: u8,
         project_id: Option<String>,
@@ -35,18 +29,13 @@ impl ArkUrlInfo {
         }
     }
 
-    /// Returns the timestamp formatted for the specific ARK version.
     pub fn get_timestamp(&self) -> Option<String> {
         match (self.url_version, &self.timestamp) {
-            (0, Some(ts)) => {
-                // Version 0 ARK URLs need time appended
-                Some(format!("{ts}T000000Z"))
-            }
+            (0, Some(ts)) => Some(format!("{ts}T000000Z")),
             (_, ts) => ts.clone(),
         }
     }
 
-    /// Creates a template dictionary for string substitution.
     pub fn to_template_dict(&self) -> HashMap<String, String> {
         let mut dict = HashMap::new();
 
@@ -71,32 +60,26 @@ impl ArkUrlInfo {
         dict
     }
 
-    /// Returns true if this ARK URL represents a project-level resource.
     pub fn is_project_level(&self) -> bool {
         self.resource_id.is_none()
     }
 
-    /// Returns true if this ARK URL represents a resource-level (not value) resource.
     pub fn is_resource_level(&self) -> bool {
         self.resource_id.is_some() && self.value_id.is_none()
     }
 
-    /// Returns true if this ARK URL represents a value-level resource.
     pub fn is_value_level(&self) -> bool {
         self.value_id.is_some()
     }
 
-    /// Returns true if this ARK URL has a timestamp.
     pub fn has_timestamp(&self) -> bool {
         self.timestamp.is_some()
     }
 
-    /// Returns true if this is a version 0 (legacy) ARK URL.
     pub fn is_version_0(&self) -> bool {
         self.url_version == 0
     }
 
-    /// Returns true if this is a version 1 (current) ARK URL.
     pub fn is_version_1(&self) -> bool {
         self.url_version == 1
     }

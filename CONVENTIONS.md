@@ -30,13 +30,7 @@ Python 3.12 with Sanic serves HTTP and the user-facing resolution logic. Rust (e
 
 ## Business Rules
 
-A business rule embedded in code carries a `BR: ` comment that states the rule, so `grep -rn "BR: "` lists every rule in both languages. The same rule carries the same sentence in both implementations:
-
-```python
-# BR: A project or top-level ARK names no resource, so it has no resource IRI.
-```
-
-(`ark_resolver/ark_url.py` and `src/core/use_cases/ark_url_info_processor.rs`). Give requirements to an agent in the same form: the rule and its constraint, not the implementation.
+A business rule is behaviour both implementations must share. It is pinned by a test that fails when the rule breaks: a unit test beside the implementation, and a comparative parity test when the rule is resolution behaviour (Testing Conventions, below). A domain rule is stated once, in `CONTEXT.md`. The code does not carry a `BR:` comment. Give requirements to an agent in the same form: the rule and its constraint, not the implementation.
 
 ## Configuration Pattern
 
@@ -85,11 +79,30 @@ Before opening a PR, read `main`'s `git log` and recent merged PRs. Use them for
 
 ## Comments
 
+**Python and Rust code holds no comments**, docstrings included. A `.py` or `.rs` file under `ark_resolver/`, `src/`, `tests/` or `tools/` holds no `#` prose, `"""` or `'''` docstring, `//`, `///`, `//!`, `/* */` or `#[doc = …]`.
+
+Two kinds of line are not comments and stay:
+
+- a non-prose tool directive: a shebang, or a `# noqa`, `# type: ignore`, `# pragma`, `# ruff:` or `# syntax=` marker
+- a licence or SPDX header
+
+What a comment would say goes where the first question that answers yes sends it:
+
+1. **What the code does or must do** (a rule, a promise, an error or panic contract, a third-party behaviour the code relies on): a test that fails when the rule breaks, else a type that makes the broken state unrepresentable.
+2. **What a domain word or a domain rule means:** an entry in `CONTEXT.md`.
+3. **An architecture reason:** an ADR, else a paragraph of `ARCH-MAP.md` or `README.md`.
+4. **Tracked work:** its `DEV-` issue.
+5. **A why that fits in a name:** the function, test, variable or type takes that name.
+6. **Anything else** (a restatement of the code, a section divider, commented-out code, history, a docstring): nothing.
+
+A caller's contract is the item's signature, its types and the tests that pin it. This repo has no `// why:` or `# why:` pointer: nothing checks that a pointer stays true, so the reason lives in the document or the test and the source holds no pointer.
+
+The rules below hold for comments in every other file (the `justfile`, `BUILD.bazel`, shell, YAML) and for docs:
+
 - A comment states what the reader must not break, never what the session discovered. Test: would it still be true and useful for someone who never saw the change that added it?
-- Keep: an invariant a reader would otherwise break, a non-obvious third-party contract (lifetime, ownership, error/return semantics), the public API contract. One or two sentences each.
-- Move out: what a change fixed or a test caught → commit body or PR; probe tables, benchmarks, corpus counts → `docs/` or a learning; a rejected alternative → a docs page or ADR, leaving one line and a link in the source.
-- Delete: restatements of the code below, history ("previously", "now uses", "was changed to"), and any REQ id, user story, or plan-phase reference. A `TODO` without an issue id belongs in the tracker. A doc comment on an item a caller reaches is not a restatement: it is API surface, measured against what a caller needs rather than against the line below it.
+- Keep: an invariant a reader would otherwise break, a non-obvious third-party contract (lifetime, ownership, error/return semantics). One or two sentences each. A docstring is not API surface; the contract is the signature, the types and the tests.
+- Move out: what a change fixed or a test caught → commit body or PR; probe tables, benchmarks, corpus counts → `docs/` or a learning; a rejected alternative → a docs page or ADR.
+- Delete: restatements of the code below, history ("previously", "now uses", "was changed to"), and any REQ id, user story, or plan-phase reference. A `TODO` without an issue id belongs in the tracker.
 - A PR description describes the code and the diff, never the commit history. "Commit 1 did X, commit 2 fixed Y" describes the journey.
-- A "why" longer than about five lines belongs in a file; the comment becomes a pointer to it. A block past ~12 lines is a routing signal.
+- A "why" longer than about five lines belongs in a file. A block past ~12 lines is a routing signal.
 - Delete by default, when adding and when trimming: per sentence, name what a reader breaks without it, cut the ones with no answer, unclear included, and hold each survivor to one or two sentences.
-- Doc comments use Google-style docstrings in Python (ruff's pydocstyle `google` convention, `D417` enforced) and `///` for items, `//!` for modules in Rust.

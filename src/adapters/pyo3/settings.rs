@@ -10,9 +10,6 @@ use ark_resolver_core::use_cases::settings_manager::{
     DefaultSettingsTransformer, DefaultSettingsValidator, SettingsManager,
 };
 
-/// Python wrapper for project configuration
-// pyo3 0.29 makes the `FromPyObject` derive for Clone pyclasses opt-in; opt in
-// explicitly to preserve the auto-derived extraction behavior from pyo3 0.24.
 #[pyclass(from_py_object)]
 #[derive(Debug, Clone)]
 pub struct ConfigWrapper {
@@ -50,9 +47,6 @@ impl From<HashMap<String, String>> for ConfigWrapper {
     }
 }
 
-/// Python wrapper for ARK URL settings using hexagonal architecture
-// pyo3 0.29 makes the `FromPyObject` derive for Clone pyclasses opt-in; ArkUrlSettings
-// is passed back into Rust (e.g. `ArkUrlInfo(settings, ark_id)`), so it must remain extractable.
 #[pyclass(from_py_object)]
 #[derive(Debug, Clone)]
 pub struct ArkUrlSettings {
@@ -72,35 +66,30 @@ impl ArkUrlSettings {
     #[new]
     #[pyo3(text_signature = "()")]
     pub fn new() -> PyResult<Self> {
-        // Create runtime for async operations
         let rt = tokio::runtime::Runtime::new()
             .map_err(|e| pyo3::exceptions::PyRuntimeError::new_err(e.to_string()))?;
 
         let settings = rt
             .block_on(async {
-                // Create adapters
                 let config_provider = Arc::new(FileSystemConfigurationProvider::new());
                 let env_provider = Arc::new(EnvironmentVariableProvider::new());
                 let regex_provider = Arc::new(DefaultRegexProvider::new());
                 let transformer = Arc::new(DefaultSettingsTransformer);
                 let validator = Arc::new(DefaultSettingsValidator);
 
-                // Create settings manager
                 let manager = SettingsManager::new(
                     config_provider,
                     env_provider,
                     regex_provider,
-                    None, // No repository for now
+                    None,
                     transformer,
                     validator,
                 );
 
-                // Load settings using environment variables only (no config file)
-                // BR: Add application-level timeout to prevent container SIGTERM
                 let timeout_ms = std::env::var("ARK_RUST_LOAD_TIMEOUT_MS")
                     .ok()
                     .and_then(|s| s.parse::<u64>().ok())
-                    .unwrap_or(15_000); // 15s default, shorter than typical container timeouts
+                    .unwrap_or(15_000);
 
                 tokio::time::timeout(
                     std::time::Duration::from_millis(timeout_ms),
@@ -132,7 +121,6 @@ impl ArkUrlSettings {
         self.default_config.get(key).cloned()
     }
 
-    /// Get a project configuration section from the registry
     #[pyo3(text_signature = "(self, project_id)")]
     pub fn get_project_config(&self, project_id: &str) -> Option<ConfigWrapper> {
         self.settings
@@ -142,14 +130,11 @@ impl ArkUrlSettings {
             .map(|config| ConfigWrapper::from(config.config))
     }
 
-    /// Check resource IRI
     #[pyo3(text_signature = "(self, resource_iri)")]
     pub fn match_resource_iri(&self, resource_iri: &str) -> Option<(String, String)> {
         self.settings.regexes.match_resource_iri(resource_iri)
     }
 
-    /// Check structure and extract ARK path components
-    /// Returns a tuple with ARK version, project ID, resource ID, value ID and timestamp
     #[allow(clippy::type_complexity)]
     #[pyo3(text_signature = "(self, ark_path)")]
     pub fn match_ark_path(
@@ -165,8 +150,6 @@ impl ArkUrlSettings {
         self.settings.regexes.match_ark_path(ark_path)
     }
 
-    /// Check if a URL matches the V0 ARK path regex
-    /// Returns a tuple with project ID, resource ID and optional timestamp
     #[pyo3(text_signature = "(self, v0_ark_path)")]
     pub fn match_v0_ark_path(
         &self,
@@ -193,7 +176,6 @@ impl ArkUrlSettings {
     }
 }
 
-/// Expose a direct function for Python to load settings
 #[pyfunction]
 pub fn load_settings() -> PyResult<ArkUrlSettings> {
     ArkUrlSettings::new()
@@ -244,7 +226,4 @@ mod tests {
         let wrapper = ConfigWrapper::from(config);
         assert_eq!(wrapper.get("test_key"), Some(&"test_value".to_string()));
     }
-
-    // Note: Testing ArkUrlSettings requires actual file system and environment setup
-    // These tests would be integration tests that require the full application context
 }

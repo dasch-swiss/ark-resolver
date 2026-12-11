@@ -1,13 +1,6 @@
-//! Environment variables logging module
-//!
-//! This module provides comprehensive environment variable logging with security masking,
-//! categorization, and operational visibility. It's designed to work in both pure Rust
-//! and Python contexts through PyO3 bindings.
-
 use std::collections::HashMap;
 use std::env;
 
-/// Environment variable configuration definition
 #[derive(Debug, Clone)]
 pub struct EnvVarDefinition {
     pub name: &'static str,
@@ -20,7 +13,6 @@ pub struct EnvVarDefinition {
     pub truncate_long_values: bool,
 }
 
-/// Categories for grouping environment variables
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Category {
     Core,
@@ -44,7 +36,6 @@ impl Category {
     }
 }
 
-/// Statistics tracking for environment variables
 #[derive(Debug, Default)]
 pub struct EnvironmentStats {
     pub total_variables: usize,
@@ -70,10 +61,8 @@ impl EnvironmentStats {
     }
 }
 
-/// Get all environment variable definitions
 pub fn get_env_var_definitions() -> Vec<EnvVarDefinition> {
     vec![
-        // Core Service Configuration
         EnvVarDefinition {
             name: "ARK_EXTERNAL_HOST",
             default: Some("ark.example.org"),
@@ -128,7 +117,6 @@ pub fn get_env_var_definitions() -> Vec<EnvVarDefinition> {
             description: "Path or URL to the project registry file",
             truncate_long_values: true,
         },
-        // Security Configuration
         EnvVarDefinition {
             name: "ARK_GITHUB_SECRET",
             default: None,
@@ -147,7 +135,6 @@ pub fn get_env_var_definitions() -> Vec<EnvVarDefinition> {
             description: "Sentry DSN for error tracking",
             truncate_long_values: true,
         },
-        // Rust HTTP Client Configuration
         EnvVarDefinition {
             name: "ARK_RUST_LOAD_TIMEOUT_MS",
             default: Some("15000"),
@@ -184,7 +171,6 @@ pub fn get_env_var_definitions() -> Vec<EnvVarDefinition> {
             description: "Force IPv4-only connections, disable IPv6",
             truncate_long_values: false,
         },
-        // Tracing Configuration
         EnvVarDefinition {
             name: "RUST_LOG",
             default: None,
@@ -194,7 +180,6 @@ pub fn get_env_var_definitions() -> Vec<EnvVarDefinition> {
             description: "Controls tracing verbosity",
             truncate_long_values: false,
         },
-        // Proxy Configuration (dynamic discovery)
         EnvVarDefinition {
             name: "ARK_OUTBOUND_PROXY",
             default: None,
@@ -258,7 +243,6 @@ pub fn get_env_var_definitions() -> Vec<EnvVarDefinition> {
             description: "All protocols proxy configuration (lowercase)",
             truncate_long_values: true,
         },
-        // Container Environment
         EnvVarDefinition {
             name: "CONTAINER",
             default: None,
@@ -289,12 +273,10 @@ pub fn get_env_var_definitions() -> Vec<EnvVarDefinition> {
     ]
 }
 
-/// Check if any proxy environment variables are set
 pub fn has_any_proxy_vars(proxy_vars: &[&EnvVarDefinition]) -> bool {
     proxy_vars.iter().any(|var| env::var(var.name).is_ok())
 }
 
-/// Format a single environment variable log line with proper handling
 pub fn format_env_var_log_line(var_def: &EnvVarDefinition, stats: &mut EnvironmentStats) -> String {
     stats.increment_total();
 
@@ -329,15 +311,12 @@ pub fn format_env_var_log_line(var_def: &EnvVarDefinition, stats: &mut Environme
     }
 }
 
-/// Log environment variables using Rust's tracing system
-/// This is the pure Rust interface for environment logging
 #[allow(dead_code)]
 pub fn log_environment_variables_rust() -> Result<EnvironmentStats, String> {
     let definitions = get_env_var_definitions();
     let mut log_messages = Vec::new();
     let mut stats = EnvironmentStats::new();
 
-    // Group by category
     let mut by_category: HashMap<Category, Vec<&EnvVarDefinition>> = HashMap::new();
     for def in &definitions {
         by_category
@@ -348,7 +327,6 @@ pub fn log_environment_variables_rust() -> Result<EnvironmentStats, String> {
 
     log_messages.push("Environment Configuration:".to_string());
 
-    // Process each category
     let category_order = [
         Category::Core,
         Category::Security,
@@ -375,13 +353,11 @@ pub fn log_environment_variables_rust() -> Result<EnvironmentStats, String> {
         }
     }
 
-    // Add summary statistics
     log_messages.push(format!(
         "┌─ Summary: {}/{} variables configured, {} secrets set",
         stats.variables_set, stats.total_variables, stats.secrets_set
     ));
 
-    // Log all messages using Rust tracing
     for message in &log_messages {
         tracing::info!("{}", message);
     }
@@ -394,11 +370,8 @@ mod pyo3_bindings {
     use super::*;
     use pyo3::prelude::*;
 
-    /// Log all relevant environment variables with their values and defaults
-    /// This is the PyO3 wrapper that provides dual logging (Rust tracing + Python logging)
     #[pyfunction]
     pub fn log_environment_variables_python(py: Python<'_>) -> PyResult<()> {
-        // Get Python's logging module for batched output
         let logging = py.import("logging")?;
         let logger = logging.getattr("getLogger")?.call1(("ark_resolver",))?;
 
@@ -406,7 +379,6 @@ mod pyo3_bindings {
         let mut log_messages = Vec::new();
         let mut stats = EnvironmentStats::new();
 
-        // Group by category
         let mut by_category: HashMap<Category, Vec<&EnvVarDefinition>> = HashMap::new();
         for def in &definitions {
             by_category
@@ -417,7 +389,6 @@ mod pyo3_bindings {
 
         log_messages.push("Environment Configuration:".to_string());
 
-        // Process each category
         let category_order = [
             Category::Core,
             Category::Security,
@@ -444,13 +415,11 @@ mod pyo3_bindings {
             }
         }
 
-        // Add summary statistics
         log_messages.push(format!(
             "┌─ Summary: {}/{} variables configured, {} secrets set",
             stats.variables_set, stats.total_variables, stats.secrets_set
         ));
 
-        // Batch log all messages to both Rust tracing and Python logging system
         for message in &log_messages {
             tracing::info!("{}", message);
             logger.call_method1("info", (message,))?;
@@ -524,10 +493,8 @@ mod tests {
     fn test_get_env_var_definitions() {
         let definitions = get_env_var_definitions();
 
-        // Should have all the expected environment variables
         assert!(!definitions.is_empty());
 
-        // Check that ARK_REGISTRY is marked as required
         let ark_registry = definitions
             .iter()
             .find(|def| def.name == "ARK_REGISTRY")
@@ -535,7 +502,6 @@ mod tests {
         assert!(ark_registry.required);
         assert_eq!(ark_registry.category, Category::Core);
 
-        // Check that secrets are properly marked
         let github_secret = definitions
             .iter()
             .find(|def| def.name == "ARK_GITHUB_SECRET")
@@ -661,7 +627,6 @@ mod tests {
         let mut stats = EnvironmentStats::new();
         let line = format_env_var_log_line(&var_def, &mut stats);
 
-        // Should truncate to 77 chars + "..."
         let expected = format!("├─ TEST_LONG_VAR: \"{}...\" (set)", "a".repeat(77));
         assert_eq!(line, expected);
 
@@ -671,7 +636,6 @@ mod tests {
     #[test]
     #[serial]
     fn test_has_any_proxy_vars() {
-        // Remove any existing proxy vars
         let proxy_names = ["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY"];
         for name in &proxy_names {
             env::remove_var(name);
@@ -683,13 +647,10 @@ mod tests {
             .filter(|def| def.category == Category::Proxy)
             .collect();
 
-        // Should return false when no proxy vars are set
         assert!(!has_any_proxy_vars(&proxy_definitions));
 
-        // Set one proxy var
         env::set_var("HTTPS_PROXY", "proxy.example.com");
 
-        // Should return true when at least one proxy var is set
         assert!(has_any_proxy_vars(&proxy_definitions));
 
         env::remove_var("HTTPS_PROXY");

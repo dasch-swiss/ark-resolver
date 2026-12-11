@@ -1,77 +1,52 @@
-/// Use case layer for ARK URL formatting operations.
-/// This layer orchestrates domain functions and provides business logic coordination.
 use crate::domain::ark_url_formatter;
 use crate::errors::ark_url_formatter::{ArkUrlFormatterError, ArkUrlFormatterResult};
 use crate::use_cases::ark_uuid_processor::ArkUuidProcessor;
 
-/// Configuration interface for ARK URL formatting operations.
-/// This allows the use case to work with different configuration sources.
 pub trait ArkUrlFormatterConfig {
-    /// Get the ARK NAAN (Name Assigning Authority Number)
     fn get_ark_naan(&self) -> ArkUrlFormatterResult<String>;
 
-    /// Get the DSP ARK version
     fn get_dsp_ark_version(&self) -> ArkUrlFormatterResult<String>;
 
-    /// Get the external host for ARK URLs
     fn get_external_host(&self) -> ArkUrlFormatterResult<String>;
 
-    /// Get whether to use HTTPS proxy
     fn get_use_https_proxy(&self) -> ArkUrlFormatterResult<bool>;
 
-    /// Get the resource IRI regex pattern
     fn get_resource_iri_pattern(&self) -> ArkUrlFormatterResult<String>;
 
-    /// Match a resource IRI and return (project_id, resource_id)
     fn match_resource_iri(&self, resource_iri: &str) -> ArkUrlFormatterResult<(String, String)>;
 }
 
-/// Use case orchestrator for ARK URL formatting operations
 pub struct ArkUrlFormatterService<C: ArkUrlFormatterConfig> {
     config: C,
 }
 
 impl<C: ArkUrlFormatterConfig> ArkUrlFormatterService<C> {
-    /// Create a new ArkUrlFormatterService with the given configuration
     pub fn new(config: C) -> Self {
         Self { config }
     }
 
-    /// Converts a DSP resource IRI to an ARK ID.
-    ///
-    /// Business rules:
-    /// - Resource IRI must match the configured pattern
-    /// - Project ID and resource ID must be valid
-    /// - Check digit is calculated and appended to resource ID
-    /// - Timestamp is optional and appended if provided
     pub fn resource_iri_to_ark_id(
         &self,
         resource_iri: &str,
         timestamp: Option<&str>,
     ) -> ArkUrlFormatterResult<String> {
-        // Validate and parse resource IRI
         let (project_id, resource_id) = self.config.match_resource_iri(resource_iri)?;
 
-        // Validate components
         ark_url_formatter::validate_project_id(&project_id)?;
         ark_url_formatter::validate_resource_id(&resource_id)?;
 
-        // Validate timestamp if provided
         if let Some(ts) = timestamp {
             ark_url_formatter::validate_timestamp(ts)?;
         }
 
-        // Add check digit and escape the resource ID
         let uuid_processor = ArkUuidProcessor::new();
         let escaped_resource_id = uuid_processor
             .add_check_digit_and_escape(&resource_id)
             .map_err(|e| ArkUrlFormatterError::UuidProcessingError(e.to_string()))?;
 
-        // Get configuration values
         let ark_naan = self.config.get_ark_naan()?;
         let dsp_ark_version = self.config.get_dsp_ark_version()?;
 
-        // Format the ARK ID
         Ok(ark_url_formatter::format_ark_id(
             &ark_naan,
             &dsp_ark_version,
@@ -81,38 +56,26 @@ impl<C: ArkUrlFormatterConfig> ArkUrlFormatterService<C> {
         ))
     }
 
-    /// Converts a DSP resource IRI to an ARK URL.
-    ///
-    /// Business rules:
-    /// - Resource IRI must match the configured pattern
-    /// - Value ID is optional and gets check digit if provided
-    /// - Timestamp is optional
-    /// - Uses configured protocol and host
     pub fn resource_iri_to_ark_url(
         &self,
         resource_iri: &str,
         value_id: Option<&str>,
         timestamp: Option<&str>,
     ) -> ArkUrlFormatterResult<String> {
-        // Validate and parse resource IRI
         let (project_id, resource_id) = self.config.match_resource_iri(resource_iri)?;
 
-        // Validate components
         ark_url_formatter::validate_project_id(&project_id)?;
         ark_url_formatter::validate_resource_id(&resource_id)?;
 
-        // Validate timestamp if provided
         if let Some(ts) = timestamp {
             ark_url_formatter::validate_timestamp(ts)?;
         }
 
-        // Add check digit and escape the resource ID
         let uuid_processor = ArkUuidProcessor::new();
         let escaped_resource_id = uuid_processor
             .add_check_digit_and_escape(&resource_id)
             .map_err(|e| ArkUrlFormatterError::UuidProcessingError(e.to_string()))?;
 
-        // Process value ID if provided
         let escaped_value_id = if let Some(vid) = value_id {
             let uuid_processor = ArkUuidProcessor::new();
             Some(
@@ -124,13 +87,11 @@ impl<C: ArkUrlFormatterConfig> ArkUrlFormatterService<C> {
             None
         };
 
-        // Get configuration values
         let ark_naan = self.config.get_ark_naan()?;
         let dsp_ark_version = self.config.get_dsp_ark_version()?;
         let external_host = self.config.get_external_host()?;
         let use_https = self.config.get_use_https_proxy()?;
 
-        // Format the ARK URL
         let params = ark_url_formatter::ArkUrlParams {
             use_https,
             external_host: &external_host,
@@ -144,13 +105,6 @@ impl<C: ArkUrlFormatterConfig> ArkUrlFormatterService<C> {
         Ok(ark_url_formatter::format_ark_url(params))
     }
 
-    /// Formats an ARK URL from pre-processed components.
-    ///
-    /// Business rules:
-    /// - All components are assumed to be pre-validated
-    /// - Resource ID should already have check digit and be escaped
-    /// - Value ID should already have check digit and be escaped (if provided)
-    /// - Uses configured protocol and host
     pub fn format_ark_url(
         &self,
         project_id: &str,
@@ -158,7 +112,6 @@ impl<C: ArkUrlFormatterConfig> ArkUrlFormatterService<C> {
         value_id_with_check_digit: Option<&str>,
         timestamp: Option<&str>,
     ) -> ArkUrlFormatterResult<String> {
-        // Basic validation
         ark_url_formatter::validate_project_id(project_id)?;
 
         if resource_id_with_check_digit.is_empty() {
@@ -167,18 +120,15 @@ impl<C: ArkUrlFormatterConfig> ArkUrlFormatterService<C> {
             ));
         }
 
-        // Validate timestamp if provided
         if let Some(ts) = timestamp {
             ark_url_formatter::validate_timestamp(ts)?;
         }
 
-        // Get configuration values
         let ark_naan = self.config.get_ark_naan()?;
         let dsp_ark_version = self.config.get_dsp_ark_version()?;
         let external_host = self.config.get_external_host()?;
         let use_https = self.config.get_use_https_proxy()?;
 
-        // Format the ARK URL
         let params = ark_url_formatter::ArkUrlParams {
             use_https,
             external_host: &external_host,
@@ -197,7 +147,6 @@ impl<C: ArkUrlFormatterConfig> ArkUrlFormatterService<C> {
 mod tests {
     use super::*;
 
-    // Mock configuration for testing
     struct MockConfig;
 
     impl ArkUrlFormatterConfig for MockConfig {
@@ -239,7 +188,7 @@ mod tests {
         let result = service.resource_iri_to_ark_id(resource_iri, None).unwrap();
 
         assert!(result.starts_with("ark:/00000/1/0001/"));
-        assert!(result.contains("cmfk1DMHRBiR4=_6HXpEFA")); // hyphen should be escaped
+        assert!(result.contains("cmfk1DMHRBiR4=_6HXpEFA"));
     }
 
     #[test]
@@ -267,7 +216,7 @@ mod tests {
             .unwrap();
 
         assert!(result.starts_with("https://ark.example.org/ark:/00000/1/0001/"));
-        assert!(result.contains("cmfk1DMHRBiR4=_6HXpEFA")); // hyphen should be escaped
+        assert!(result.contains("cmfk1DMHRBiR4=_6HXpEFA"));
     }
 
     #[test]

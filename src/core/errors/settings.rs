@@ -1,25 +1,17 @@
 use std::fmt;
 
-/// Settings-specific error types for validation failures
 #[derive(Debug, Clone, PartialEq)]
 pub enum SettingsError {
-    /// Configuration validation failed
     ValidationError(String),
-    /// Configuration file parsing failed
     ParseError(String),
-    /// Environment variable access failed
     EnvironmentError(String),
-    /// Required configuration key is missing
     MissingKey(String),
-    /// Invalid configuration value format
     InvalidValue {
         key: String,
         value: String,
         expected: String,
     },
-    /// Regex compilation failed
     RegexError(String),
-    /// File system access failed
     FileSystemError(String),
 }
 
@@ -54,7 +46,6 @@ impl fmt::Display for SettingsError {
 
 impl std::error::Error for SettingsError {}
 
-/// Result type for settings operations
 pub type SettingsResult<T> = Result<T, SettingsError>;
 
 #[cfg(test)]

@@ -23,31 +23,21 @@ from ark_resolver.tracing import tracer
 redirect_bp = Blueprint("redirect", url_prefix="")
 
 
-# BR: HEAD resolves exactly like GET. FAIR assessors and link checkers probe an identifier
-# with HEAD, and FAIR Signposting requires the same answer on both.
 @redirect_bp.route("/<path:path>", methods=["GET", "HEAD"])
 async def catch_all(_: Request, path: str = "") -> HTTPResponse:
-    """
-    Catch all URL. Tries to redirect the given ARK ID.
-    """
-    # BR: Paths not starting with ark:/ are not ARK identifiers.
-    # Skip Sentry reporting here to avoid noise from crawlers (favicon.ico, robots.txt, etc.)
     if not path.startswith("ark:/"):
         diagnostic = diagnose_non_ark_path(path)
         return error_response(diagnostic)
 
-    # Decode the ARK ID (idempotent operation).
     ark_id_decoded = unquote(path)
 
     with tracer.start_as_current_span("redirect") as span:
         span.set_attribute("ark_id", ark_id_decoded)
 
-        # BR: Pre-validate for common corruption patterns before parsing
         diagnostic = pre_validate_ark(ark_id_decoded)
         if diagnostic is not None:
             report_error_to_sentry("redirect", diagnostic, ark_id_decoded)
             span.set_status(Status(StatusCode.ERROR, diagnostic.code.value))
-            # BR: A client ARK failure is logged below error so Sentry's logging integration does not report it.
             logger.warning(f"Invalid ARK ID ({diagnostic.code.value}): {ark_id_decoded}")
             return error_response(diagnostic)
 
@@ -76,7 +66,6 @@ async def catch_all(_: Request, path: str = "") -> HTTPResponse:
             diagnostic = classify_exception(ex, ark_id_decoded)
             report_error_to_sentry("redirect", diagnostic, ark_id_decoded, exception=ex)
             span.set_status(Status(StatusCode.ERROR, diagnostic.code.value))
-            # BR: A client ARK failure is logged below error so Sentry's logging integration does not report it.
             logger.warning(f"Invalid ARK ID ({diagnostic.code.value}): {ark_id_decoded}")
             return error_response(diagnostic)
 

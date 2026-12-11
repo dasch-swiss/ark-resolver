@@ -1,7 +1,6 @@
 use crate::errors::check_digit::CheckDigitError;
 use thiserror::Error;
 
-/// Domain-specific errors for UUID processing operations
 #[derive(Error, Debug, PartialEq)]
 pub enum UuidProcessingError {
     #[error("Check digit operation failed")]

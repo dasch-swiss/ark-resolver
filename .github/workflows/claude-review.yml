@@ -110,7 +110,7 @@ jobs:
             - Code quality and correctness
             - Security concerns
             - Adherence to the Python-to-Rust migration patterns documented in CONVENTIONS.md
-            - Correct use of the `BR: ` prefix for business-rule comments (CONVENTIONS.md)
+            - Python and Rust code holds no comments or docstrings (CONVENTIONS.md § Comments). Wanted behaviour is a test, a type, a name, or a doc
             - Check-digit validation logic
             - Comparative test coverage between the Python and Rust implementations
             - The checks and skip list in REVIEW.md
@@ -125,9 +125,9 @@ jobs:
             Before reporting an issue, name the concrete input or state that triggers it and the
             wrong output, crash, or regression that results. For a resolver, prefer a concrete
             identifier or URL as the input. Drop any issue where you cannot; where the
-            justification is only "more robust" or "best practice"; or where a code comment
-            explains it as a deliberate decision (read the comments before flagging, including
-            the `BR: ` ones — they state intended behaviour). If you checked a concern and could
+            justification is only "more robust" or "best practice"; or where a test, a type,
+            or a doc already states the behaviour as intended (read the tests and CONTEXT.md
+            before flagging). If you checked a concern and could
             not prove it but still believe it matters, report it as Suspected rather than
             dropping it or inflating its severity. A few defensible issues beat many speculative
             ones, and reporting no issues at all is a valid and useful outcome.

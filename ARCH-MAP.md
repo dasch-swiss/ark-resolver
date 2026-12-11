@@ -209,7 +209,7 @@ The ARK resolver turns DaSCH ARK identifiers (`ark:/72163/...`) into redirects t
   - Sentry is Python-only (`init_tracing_and_sentry`).
   - The OTel TracerProvider is set when `tracing.py` is imported, and exports only to Sentry or the console.
   - Rust logs through `tracing` via `initialize_debug_tracing`.
-- **Business-rule comments.** Rules embedded in code carry the `BR: ` prefix (`CONVENTIONS.md`).
+- **No comments.** Python and Rust code holds no comments, including docstrings. What a comment would say goes to a test, a type, a name, `CONTEXT.md` or an ADR (`CONVENTIONS.md`).
 
 ## Conventions
 

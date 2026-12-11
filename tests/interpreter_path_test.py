@@ -1,11 +1,3 @@
-"""Hermetic drift check for the hand-copied interpreter path.
-
-Named outside tests/BUILD.bazel's `test_*.py` glob (that glob wires every
-match into a pytest target with fixed data) and registered as its own
-py_test instead, so it can declare its own `data` deps without disturbing
-every other test target's fixture set.
-"""
-
 import re
 import sys
 

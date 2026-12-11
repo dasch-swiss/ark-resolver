@@ -10,7 +10,6 @@ use crate::ports::settings::{
     SettingsTransformer, SettingsValidator,
 };
 
-/// Use case for managing settings loading and configuration
 pub struct SettingsManager {
     configuration_provider: Arc<dyn ConfigurationProvider>,
     environment_provider: Arc<dyn EnvironmentProvider>,
@@ -40,16 +39,13 @@ impl SettingsManager {
         }
     }
 
-    /// Load complete settings from configuration file
     pub async fn load_settings(&self) -> SettingsResult<SettingsWithRegexes> {
-        // Check cache first if repository is available
         if let Some(repo) = &self.repository {
             if let Ok(Some(cached)) = repo.get_cached_settings("env_settings").await {
                 return Ok(cached);
             }
         }
 
-        // Load environment-based ARK configuration
         let registry_path = self
             .environment_provider
             .get_env_var("ARK_REGISTRY")
@@ -62,38 +58,28 @@ impl SettingsManager {
 
         let ark_config = self
             .environment_provider
-            .build_ark_config("".to_string()) // Empty string since no config file
+            .build_ark_config("".to_string())
             .await?;
 
-        // Validate ARK configuration
         self.validator.validate_ark_config(&ark_config)?;
 
-        // Load registry configuration
         let registry = self
             .configuration_provider
             .load_registry(&registry_path)
             .await?;
 
-        // Validate registry
         self.validator.validate_registry(&registry)?;
 
-        // Create settings domain object
-        let settings = Settings::new(
-            ark_config, registry, 1,         // DSP ARK version
-            982451653, // Resource integer ID factor
-        );
+        let settings = Settings::new(ark_config, registry, 1, 982451653);
 
-        // Validate complete settings
         settings
             .validate()
             .map_err(SettingsError::ValidationError)?;
 
-        // Compile regex patterns
         let regexes = self.compile_regexes(&settings.ark_config.ark_naan).await?;
 
         let settings_with_regexes = SettingsWithRegexes::new(settings, regexes);
 
-        // Cache the settings if repository is available
         if let Some(repo) = &self.repository {
             let _ = repo
                 .cache_settings("env_settings", &settings_with_regexes)
@@ -103,7 +89,6 @@ impl SettingsManager {
         Ok(settings_with_regexes)
     }
 
-    /// Load settings from environment variables only (minimal configuration)
     pub async fn load_minimal_settings(&self) -> SettingsResult<SettingsWithRegexes> {
         let registry_path = self
             .environment_provider
@@ -122,7 +107,6 @@ impl SettingsManager {
 
         self.validator.validate_ark_config(&ark_config)?;
 
-        // Create minimal registry with empty projects
         let registry = SettingsRegistry::new(HashMap::new(), HashMap::new());
 
         let settings = Settings::new(ark_config, registry, 1, 982451653);
@@ -136,18 +120,14 @@ impl SettingsManager {
         Ok(SettingsWithRegexes::new(settings, regexes))
     }
 
-    /// Reload settings and clear cache
     pub async fn reload_settings(&self) -> SettingsResult<SettingsWithRegexes> {
-        // Clear cache first
         if let Some(repo) = &self.repository {
             repo.clear_cache().await?;
         }
 
-        // Load fresh settings
         self.load_settings().await
     }
 
-    /// Get project configuration with defaults merged
     pub fn get_project_config(
         &self,
         settings: &SettingsWithRegexes,
@@ -156,12 +136,10 @@ impl SettingsManager {
         settings.settings.registry.get_project_config(project_id)
     }
 
-    /// Get default configuration value
     pub fn get_default_config(&self, settings: &SettingsWithRegexes, key: &str) -> Option<String> {
         settings.settings.registry.get_default_config(key)
     }
 
-    /// Match resource IRI using compiled regex
     pub fn match_resource_iri(
         &self,
         settings: &SettingsWithRegexes,
@@ -170,7 +148,6 @@ impl SettingsManager {
         settings.regexes.match_resource_iri(resource_iri)
     }
 
-    /// Match ARK path using compiled regex
     #[allow(clippy::type_complexity)]
     pub fn match_ark_path(
         &self,
@@ -186,7 +163,6 @@ impl SettingsManager {
         settings.regexes.match_ark_path(ark_path)
     }
 
-    /// Match V0 ARK path using compiled regex
     pub fn match_v0_ark_path(
         &self,
         settings: &SettingsWithRegexes,
@@ -195,7 +171,6 @@ impl SettingsManager {
         settings.regexes.match_v0_ark_path(v0_ark_path)
     }
 
-    /// Private helper to compile all regex patterns
     async fn compile_regexes(&self, ark_naan: &str) -> SettingsResult<CompiledRegexes> {
         let resource_iri_regex = self.regex_provider.compile_resource_iri_regex()?;
         let ark_path_regex = self.regex_provider.compile_ark_path_regex(ark_naan)?;
@@ -209,7 +184,6 @@ impl SettingsManager {
     }
 }
 
-/// Default settings transformer implementation
 pub struct DefaultSettingsTransformer;
 
 impl SettingsTransformer for DefaultSettingsTransformer {
@@ -221,7 +195,7 @@ impl SettingsTransformer for DefaultSettingsTransformer {
 
         for (section, value) in raw_data.iter() {
             if section == "DEFAULT" {
-                continue; // Skip DEFAULT section
+                continue;
             }
 
             let mut section_map = HashMap::new();
@@ -255,7 +229,6 @@ impl SettingsTransformer for DefaultSettingsTransformer {
     }
 }
 
-/// Default settings validator implementation
 pub struct DefaultSettingsValidator;
 
 impl SettingsValidator for DefaultSettingsValidator {
@@ -264,7 +237,6 @@ impl SettingsValidator for DefaultSettingsValidator {
     }
 
     fn validate_project_config(&self, config: &ProjectConfig) -> SettingsResult<()> {
-        // Basic validation for project configuration
         if config.config.is_empty() {
             return Err(SettingsError::ValidationError(
                 "Project configuration cannot be empty".to_string(),
@@ -274,7 +246,6 @@ impl SettingsValidator for DefaultSettingsValidator {
     }
 
     fn validate_registry(&self, registry: &SettingsRegistry) -> SettingsResult<()> {
-        // Validate each project configuration
         for (project_id, project_config) in &registry.projects {
             self.validate_project_config(project_config).map_err(|e| {
                 SettingsError::ValidationError(format!(

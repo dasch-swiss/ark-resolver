@@ -36,8 +36,7 @@ Agent reference card for the **review phase**. Pair with `CONVENTIONS.md` (work 
 
 ## Style
 
-- A business rule in code carries a `BR: ` comment, with the same sentence in both implementations.
-- Comments follow `CONVENTIONS.md` § Comments: none restates the code or narrates the session.
+- Python and Rust code holds no comments, including docstrings (`CONVENTIONS.md` § Comments). A business rule is pinned by a test that fails when the rule breaks, with the same behaviour in both implementations.
 - Domain terms are the `CONTEXT.md` ones ("Served implementation", "Shadow implementation"), not their _Avoid_ alternatives.
 - Each commit subject reads as a changelog line: the repo merges by rebase, so every commit reaches `CHANGELOG.md`.
 

@@ -3,13 +3,6 @@
 # Copyright © 2015 - 2025 Swiss National Data and Service Center for the Humanities and/or DaSCH Service Platform contributors.
 # SPDX-License-Identifier: Apache-2.0
 
-"""
-Parallel execution framework for running Python and Rust implementations in production.
-
-This module provides infrastructure for executing both Python and Rust implementations
-of ARK URL processing functions in parallel, with Python as the served implementation
-and Rust as the shadow implementation for validation and performance measurement.
-"""
 
 import logging
 import time
@@ -28,14 +21,10 @@ from sanic.log import logger
 from ark_resolver.ark_url import ArkUrlException
 from ark_resolver.check_digit import CheckDigitException
 
-# ArkUrlException includes unknown projects and version mismatches.
-# KeyError is not included: a missing template or other real KeyError is a server bug.
 _CLIENT_RESOLUTION_ERRORS = (ArkUrlException, CheckDigitException)
 
 
 class ComparisonResult(Enum):
-    """Result of comparing Python and Rust execution."""
-
     MATCH = "match"
     MISMATCH = "mismatch"
     RUST_ERROR = "rust_error"
@@ -45,8 +34,6 @@ class ComparisonResult(Enum):
 
 @dataclass
 class ParallelExecutionResult:
-    """Result of parallel execution with performance metrics."""
-
     python_result: Any
     rust_result: Any
     comparison: ComparisonResult
@@ -60,14 +47,6 @@ class ParallelExecutionResult:
 
 
 class ParallelExecutor:
-    """
-    Executes Python and Rust implementations in parallel for validation and performance measurement.
-
-    This class provides a framework for running both implementations, comparing results,
-    and collecting performance metrics while ensuring that Rust errors don't affect
-    the user experience (the Python result is always the one served).
-    """
-
     def __init__(self, logger: logging.Logger = logger):
         self.logger = logger
         self.metrics: Dict[str, int] = {
@@ -82,23 +61,8 @@ class ParallelExecutor:
     def execute_parallel(
         self, operation: str, python_func: Callable, rust_func: Callable, *args, **kwargs
     ) -> Tuple[Any, ParallelExecutionResult]:
-        """
-        Execute both Python and Rust implementations in parallel.
-
-        Args:
-            operation: Name of the operation being executed
-            python_func: Python implementation function
-            rust_func: Rust implementation function
-            *args: Arguments to pass to both functions
-            **kwargs: Keyword arguments to pass to both functions
-
-        Returns:
-            Tuple of (python_result, execution_result)
-            The python_result is always returned for user-facing responses
-        """
         self.metrics["total_executions"] += 1
 
-        # Execute Python implementation (served)
         python_start = time.perf_counter()
         python_result = None
         python_error = None
@@ -107,8 +71,6 @@ class ParallelExecutor:
             python_result = python_func(*args, **kwargs)
         except Exception as e:
             python_error = e
-            # BR: Client resolution failures are logged below error. Sentry's logging
-            # integration turns error logs into events, and a bad ARK is not a server failure.
             if isinstance(e, _CLIENT_RESOLUTION_ERRORS):
                 self.logger.warning(f"Python execution failed for {operation}: {e}", exc_info=True)
             else:
@@ -116,14 +78,13 @@ class ParallelExecutor:
 
         python_duration = time.perf_counter() - python_start
 
-        # Execute Rust implementation (shadow)
         rust_start = time.perf_counter()
         rust_result = None
         rust_error = None
 
         try:
             rust_result = rust_func(*args, **kwargs)
-        except BaseException as e:  # Catch BaseException for PyO3 PanicException safety
+        except BaseException as e:
             if isinstance(e, (KeyboardInterrupt, SystemExit)):
                 raise
             rust_error = e
@@ -131,15 +92,12 @@ class ParallelExecutor:
 
         rust_duration = time.perf_counter() - rust_start
 
-        # Determine comparison result
         comparison = self._compare_results(python_result, rust_result, python_error, rust_error)
 
-        # Calculate performance improvement
         performance_improvement = 0.0
         if python_duration > 0 and rust_duration > 0 and not python_error and not rust_error:
             performance_improvement = ((python_duration - rust_duration) / python_duration) * 100
 
-        # Create execution result
         execution_result = ParallelExecutionResult(
             python_result=python_result,
             rust_result=rust_result,
@@ -153,24 +111,15 @@ class ParallelExecutor:
             rust_error=rust_error,
         )
 
-        # Log and track metrics
         self._log_execution_result(execution_result)
         self._track_metrics(comparison)
 
-        # If Python failed, re-raise the exception
         if python_error:
             raise python_error
 
         return python_result, execution_result
 
     def add_to_span(self, span: Span, execution_result: ParallelExecutionResult) -> None:
-        """
-        Add parallel execution metrics to an OpenTelemetry span.
-
-        Args:
-            span: OpenTelemetry span to add attributes to
-            execution_result: Result of parallel execution
-        """
         span.set_attribute("parallel.operation", execution_result.operation)
         span.set_attribute("parallel.python_duration_ms", execution_result.python_duration_ms)
         span.set_attribute("parallel.rust_duration_ms", execution_result.rust_duration_ms)
@@ -182,15 +131,6 @@ class ParallelExecutor:
             span.set_attribute("parallel.error_details", execution_result.error_details)
 
     def track_with_sentry(self, execution_result: ParallelExecutionResult) -> None:
-        """
-        Track parallel execution metrics with Sentry.
-
-        Uses custom fingerprinting to group shadow execution events by operation
-        and result type, not by individual input values.
-
-        Args:
-            execution_result: Result of parallel execution
-        """
         sentry_sdk.set_tag("parallel.operation", execution_result.operation)
         sentry_sdk.set_tag("parallel.comparison_result", execution_result.comparison.value)
         sentry_sdk.set_tag("parallel.results_match", execution_result.comparison == ComparisonResult.MATCH)
@@ -219,12 +159,6 @@ class ParallelExecutor:
                 )
 
     def get_metrics_summary(self) -> Dict[str, Any]:
-        """
-        Get a summary of parallel execution metrics.
-
-        Returns:
-            Dictionary containing execution metrics
-        """
         total = self.metrics["total_executions"]
         if total == 0:
             return {"total_executions": 0}
@@ -242,7 +176,6 @@ class ParallelExecutor:
     def _compare_results(
         self, python_result: Any, rust_result: Any, python_error: Optional[Exception], rust_error: Optional[BaseException]
     ) -> ComparisonResult:
-        """Compare results from Python and Rust implementations."""
         if python_error and rust_error:
             return ComparisonResult.BOTH_ERROR
         elif python_error:
@@ -255,7 +188,6 @@ class ParallelExecutor:
             return ComparisonResult.MISMATCH
 
     def _format_error_details(self, python_error: Optional[Exception], rust_error: Optional[BaseException]) -> str:
-        """Format error details for logging."""
         details = []
         if python_error:
             details.append(f"Python: {type(python_error).__name__}: {python_error}")
@@ -264,7 +196,6 @@ class ParallelExecutor:
         return "; ".join(details)
 
     def _log_execution_result(self, execution_result: ParallelExecutionResult) -> None:
-        """Log the result of parallel execution."""
         log_data = {
             "operation": execution_result.operation,
             "python_duration_ms": execution_result.python_duration_ms,
@@ -295,7 +226,6 @@ class ParallelExecutor:
             )
 
     def _track_metrics(self, comparison: ComparisonResult) -> None:
-        """Track execution metrics."""
         if comparison == ComparisonResult.MATCH:
             self.metrics["matches"] += 1
         elif comparison == ComparisonResult.MISMATCH:
@@ -308,5 +238,4 @@ class ParallelExecutor:
             self.metrics["both_errors"] += 1
 
 
-# Global instance for use throughout the application
 parallel_executor = ParallelExecutor()
